@@ -38,6 +38,7 @@ func main() {
 
 	// Initialize services with database connection
 	electionService := services.NewElectionService(db)
+	electionGroupService := services.NewElectionGroupService(db)
 	userService := services.NewUserService(db)
 	voteService := services.NewVoteService(db)
 	candidacyService := services.NewCandidacyService(db)
@@ -45,6 +46,7 @@ func main() {
 	// Create server instance
 	srv := app.NewServer(
 		electionService,
+		electionGroupService,
 		userService,
 		voteService,
 		candidacyService,

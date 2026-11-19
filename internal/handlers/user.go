@@ -42,25 +42,8 @@ func (s *ServerHandler) GetElection(c echo.Context, electionUuid types.UUID) err
 	}
 
 	// Convert to API response
-	uuidVal := types.UUID(election.UUID)
-	title := election.Title
-	description := stringPtr(election.Description)
-	isOpen := election.IsOpen
-	isLiveResults := election.IsLiveResults
-	createdByUUID := types.UUID(election.CreatedByUUID)
-	createdAt := election.CreatedAt
-	updatedAt := election.UpdatedAt
-
-	return api.GetElection200JSONResponse(api.Election{
-		Uuid:          &uuidVal,
-		Title:         &title,
-		Description:   description,
-		IsOpen:        &isOpen,
-		IsLiveResults: &isLiveResults,
-		CreatedByUuid: &createdByUUID,
-		CreatedAt:     &createdAt,
-		UpdatedAt:     &updatedAt,
-	}).VisitGetElectionResponse(c.Response())
+	return api.GetElection200JSONResponse(electionToAPI(election)).
+		VisitGetElectionResponse(c.Response())
 }
 
 func (s *ServerHandler) GetElectionCandidacies(c echo.Context, electionUuid types.UUID) error {

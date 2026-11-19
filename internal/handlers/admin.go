@@ -58,24 +58,8 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 	}
 
 	// Convert to API response
-	uuidVal := types.UUID(election.UUID)
-	descriptionPtr := stringPtr(election.Description)
-	isOpen := election.IsOpen
-	createdByUUID := types.UUID(election.CreatedByUUID)
-	createdAt := election.CreatedAt
-	updatedAt := election.UpdatedAt
-
-	// Use generated response type
-	return api.PostElections201JSONResponse(api.Election{
-		Uuid:          &uuidVal,
-		Title:         &req.Title,
-		Description:   descriptionPtr,
-		IsOpen:        &isOpen,
-		IsLiveResults: &isLiveResults,
-		CreatedByUuid: &createdByUUID,
-		CreatedAt:     &createdAt,
-		UpdatedAt:     &updatedAt,
-	}).VisitPostElectionsResponse(c.Response())
+	return api.PostElections201JSONResponse(electionToAPI(election)).
+		VisitPostElectionsResponse(c.Response())
 }
 
 func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) error {
@@ -121,24 +105,8 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 	}
 
 	// Convert to API response
-	uuidVal := types.UUID(election.UUID)
-	descriptionPtr := stringPtr(election.Description)
-	isOpen := election.IsOpen
-	isLiveResults := election.IsLiveResults
-	createdByUUID := types.UUID(election.CreatedByUUID)
-	createdAt := election.CreatedAt
-	updatedAt := election.UpdatedAt
-
-	return api.PutElection200JSONResponse(api.Election{
-		Uuid:          &uuidVal,
-		Title:         stringPtr(election.Title),
-		Description:   descriptionPtr,
-		IsOpen:        &isOpen,
-		IsLiveResults: &isLiveResults,
-		CreatedByUuid: &createdByUUID,
-		CreatedAt:     &createdAt,
-		UpdatedAt:     &updatedAt,
-	}).VisitPutElectionResponse(c.Response())
+	return api.PutElection200JSONResponse(electionToAPI(election)).
+		VisitPutElectionResponse(c.Response())
 }
 
 func (s *ServerHandler) DeleteElection(c echo.Context, electionUuid types.UUID) error {
@@ -193,23 +161,7 @@ func (s *ServerHandler) PostElectionOpen(c echo.Context, electionUuid types.UUID
 		}
 
 		// Convert to API response
-		uuidVal := types.UUID(election.UUID)
-		descriptionPtr := stringPtr(election.Description)
-		isLiveResults := election.IsLiveResults
-		createdByUUID := types.UUID(election.CreatedByUUID)
-		createdAt := election.CreatedAt
-		updatedAt := election.UpdatedAt
-
-		return c.JSON(http.StatusOK, api.Election{
-			Uuid:          &uuidVal,
-			Title:         stringPtr(election.Title),
-			Description:   descriptionPtr,
-			IsOpen:        &election.IsOpen,
-			IsLiveResults: &isLiveResults,
-			CreatedByUuid: &createdByUUID,
-			CreatedAt:     &createdAt,
-			UpdatedAt:     &updatedAt,
-		})
+		return c.JSON(http.StatusOK, electionToAPI(election))
 	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{

@@ -11,17 +11,19 @@ import (
 var _ api.ServerInterface = (*ServerHandler)(nil)
 
 type ServerHandler struct {
-	electionService  *services.ElectionService
-	userService      *services.UserService
-	voteService      *services.VoteService
-	candidacyService *services.CandidacyService
-	config           *config.Config
-	sessionStore     *auth.SessionStore
+	electionService      *services.ElectionService
+	electionGroupService *services.ElectionGroupService
+	userService          *services.UserService
+	voteService          *services.VoteService
+	candidacyService     *services.CandidacyService
+	config               *config.Config
+	sessionStore         *auth.SessionStore
 }
 
 // NewServer creates a new server instance
 func NewServer(
 	electionService *services.ElectionService,
+	electionGroupService *services.ElectionGroupService,
 	userService *services.UserService,
 	voteService *services.VoteService,
 	candidacyService *services.CandidacyService,
@@ -30,12 +32,13 @@ func NewServer(
 	sessionStore := auth.NewSessionStore(cfg.SessionSecret, cfg.Mode)
 
 	return &ServerHandler{
-		electionService:  electionService,
-		userService:      userService,
-		voteService:      voteService,
-		candidacyService: candidacyService,
-		config:           cfg,
-		sessionStore:     sessionStore,
+		electionService:      electionService,
+		electionGroupService: electionGroupService,
+		userService:          userService,
+		voteService:          voteService,
+		candidacyService:     candidacyService,
+		config:               cfg,
+		sessionStore:         sessionStore,
 	}
 }
 

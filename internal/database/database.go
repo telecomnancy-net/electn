@@ -32,6 +32,7 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 	// Auto-migrate all models
 	if err := db.AutoMigrate(
 		&models.User{},
+		&models.ElectionGroup{},
 		&models.Election{},
 		&models.Candidacy{},
 		&models.UserVoteTracking{},

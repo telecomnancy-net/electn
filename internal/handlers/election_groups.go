@@ -1,0 +1,144 @@
+package handlers
+
+import (
+	"net/http"
+
+	"elect-tn-backend/internal/api"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v4"
+	"github.com/oapi-codegen/runtime/types"
+)
+
+func (s *ServerHandler) GetElectionGroups(c echo.Context) error {
+	groups, err := s.electionGroupService.ListGroups()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to list election groups"),
+		})
+	}
+
+	apiGroups := make([]api.ElectionGroup, len(groups))
+	for i, group := range groups {
+		apiGroups[i] = electionGroupToAPI(group)
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"groups": apiGroups,
+	})
+}
+
+func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
+	var req api.CreateElectionGroupRequest
+	if err := c.Bind(&req); err != nil {
+		return api.PostElectionGroups400JSONResponse(api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("Failed to parse request body"),
+		}).VisitPostElectionGroupsResponse(c.Response())
+	}
+
+	if req.Title == "" {
+		return api.PostElectionGroups400JSONResponse(api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("Title is required"),
+		}).VisitPostElectionGroupsResponse(c.Response())
+	}
+
+	currentUserUUID, _ := s.GetUserFromSession(c)
+
+	var description string
+	if req.Description != nil {
+		description = *req.Description
+	}
+
+	var isLiveResults bool
+	if req.IsLiveResults != nil {
+		isLiveResults = *req.IsLiveResults
+	}
+
+	group, err := s.electionGroupService.CreateGroup(
+		req.Title,
+		description,
+		currentUserUUID,
+		isLiveResults,
+	)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to create election group"),
+		})
+	}
+
+	return api.PostElectionGroups201JSONResponse(electionGroupToAPI(group)).
+		VisitPostElectionGroupsResponse(c.Response())
+}
+
+func (s *ServerHandler) GetElectionGroup(c echo.Context, groupUuid types.UUID) error {
+	group, err := s.electionGroupService.GetGroup(uuid.UUID(groupUuid))
+	if err != nil {
+		if err.Error() == "election group not found" {
+			return api.GetElectionGroup404JSONResponse(api.Error{
+				Error:   stringPtr("not_found"),
+				Message: stringPtr("Election group not found"),
+			}).VisitGetElectionGroupResponse(c.Response())
+		}
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to get election group"),
+		})
+	}
+
+	return api.GetElectionGroup200JSONResponse(electionGroupToAPI(group)).
+		VisitGetElectionGroupResponse(c.Response())
+}
+
+func (s *ServerHandler) DeleteElectionGroup(c echo.Context, groupUuid types.UUID) error {
+	err := s.electionGroupService.DeleteGroup(uuid.UUID(groupUuid))
+	if err != nil {
+		if err.Error() == "election group not found" {
+			return api.DeleteElectionGroup404JSONResponse(api.Error{
+				Error:   stringPtr("not_found"),
+				Message: stringPtr("Election group not found"),
+			}).VisitDeleteElectionGroupResponse(c.Response())
+		}
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to delete election group"),
+		})
+	}
+
+	return c.NoContent(http.StatusNoContent)
+}
+
+func (s *ServerHandler) PostElectionGroupOpen(c echo.Context, groupUuid types.UUID) error {
+	var req api.PostElectionGroupOpenJSONRequestBody
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("Failed to parse request body"),
+		})
+	}
+
+	var isOpen bool
+	if req.IsOpen != nil {
+		isOpen = *req.IsOpen
+	}
+
+	group, err := s.electionGroupService.ToggleGroupOpen(uuid.UUID(groupUuid), isOpen)
+	if err != nil {
+		if err.Error() == "election group not found" {
+			return api.PostElectionGroupOpen404JSONResponse(api.Error{
+				Error:   stringPtr("not_found"),
+				Message: stringPtr("Election group not found"),
+			}).VisitPostElectionGroupOpenResponse(c.Response())
+		}
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to update election group status"),
+		})
+	}
+
+	return api.PostElectionGroupOpen200JSONResponse(electionGroupToAPI(group)).
+		VisitPostElectionGroupOpenResponse(c.Response())
+}

@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"elect-tn-backend/internal/api"
+	"elect-tn-backend/internal/models"
+
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"github.com/oapi-codegen/runtime/types"
@@ -29,6 +32,65 @@ func float32Ptr(f float32) *float32 {
 // Helper function to convert UUID to types.UUID
 func typesUUID(uuid uuid.UUID) types.UUID {
 	return types.UUID(uuid)
+}
+
+// electionToAPI converts an election model to its API representation.
+func electionToAPI(election *models.Election) api.Election {
+	uuidVal := types.UUID(election.UUID)
+	title := election.Title
+	description := stringPtr(election.Description)
+	isOpen := election.IsOpen
+	isLiveResults := election.IsLiveResults
+	createdByUUID := types.UUID(election.CreatedByUUID)
+	createdAt := election.CreatedAt
+	updatedAt := election.UpdatedAt
+
+	response := api.Election{
+		Uuid:          &uuidVal,
+		Title:         &title,
+		Description:   description,
+		IsOpen:        &isOpen,
+		IsLiveResults: &isLiveResults,
+		CreatedByUuid: &createdByUUID,
+		CreatedAt:     &createdAt,
+		UpdatedAt:     &updatedAt,
+	}
+
+	if election.GroupUUID != nil {
+		groupUUID := types.UUID(*election.GroupUUID)
+		response.GroupUuid = &groupUUID
+	}
+	if election.Role != "" {
+		role := election.Role
+		response.Role = &role
+	}
+
+	return response
+}
+
+// electionGroupToAPI converts an election group model to its API representation.
+func electionGroupToAPI(group *models.ElectionGroup) api.ElectionGroup {
+	uuidVal := types.UUID(group.UUID)
+	title := group.Title
+	description := stringPtr(group.Description)
+	createdByUUID := types.UUID(group.CreatedByUUID)
+	createdAt := group.CreatedAt
+	updatedAt := group.UpdatedAt
+
+	elections := make([]api.Election, len(group.Elections))
+	for i := range group.Elections {
+		elections[i] = electionToAPI(&group.Elections[i])
+	}
+
+	return api.ElectionGroup{
+		Uuid:          &uuidVal,
+		Title:         &title,
+		Description:   description,
+		CreatedByUuid: &createdByUUID,
+		CreatedAt:     &createdAt,
+		UpdatedAt:     &updatedAt,
+		Elections:     &elections,
+	}
 }
 
 // GetUserFromSession safely retrieves current user information from session

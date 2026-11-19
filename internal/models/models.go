@@ -23,6 +23,40 @@ type User struct {
 	VoteTrackings    []UserVoteTracking `gorm:"foreignKey:UserUUID" json:"-"`
 }
 
+// Election group roles. A club election group always contains one election per role.
+const (
+	RolePresident = "president"
+	RoleSecretary = "secretary"
+	RoleTreasurer = "treasurer"
+)
+
+// GroupRole describes one of the elections created for a club group.
+type GroupRole struct {
+	Key   string
+	Label string
+}
+
+// GroupRoles is the fixed, ordered list of roles for a club election group.
+var GroupRoles = []GroupRole{
+	{Key: RolePresident, Label: "Président"},
+	{Key: RoleSecretary, Label: "Secrétaire"},
+	{Key: RoleTreasurer, Label: "Trésorier"},
+}
+
+type ElectionGroup struct {
+	UUID          uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
+	Title         string         `gorm:"not null" json:"title"`
+	Description   string         `gorm:"type:text" json:"description"`
+	CreatedByUUID uuid.UUID      `gorm:"type:uuid;not null" json:"created_by_uuid"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
+
+	// Relations
+	Creator   User       `gorm:"foreignKey:CreatedByUUID" json:"-"`
+	Elections []Election `gorm:"foreignKey:GroupUUID" json:"elections,omitempty"`
+}
+
 type Election struct {
 	UUID          uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
 	Title         string         `gorm:"not null" json:"title"`
@@ -30,12 +64,15 @@ type Election struct {
 	IsOpen        bool           `gorm:"default:false" json:"is_open"`
 	IsLiveResults bool           `gorm:"default:false" json:"is_live_results"`
 	CreatedByUUID uuid.UUID      `gorm:"type:uuid;not null" json:"created_by_uuid"`
+	GroupUUID     *uuid.UUID     `gorm:"type:uuid;index" json:"group_uuid,omitempty"`
+	Role          string         `gorm:"type:varchar(32)" json:"role,omitempty"`
 	CreatedAt     time.Time      `json:"created_at"`
 	UpdatedAt     time.Time      `json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Relations
 	Creator       User               `gorm:"foreignKey:CreatedByUUID" json:"-"`
+	Group         *ElectionGroup     `gorm:"foreignKey:GroupUUID" json:"-"`
 	Candidacies   []Candidacy        `gorm:"foreignKey:ElectionUUID" json:"-"`
 	VoteTrackings []UserVoteTracking `gorm:"foreignKey:ElectionUUID" json:"-"`
 	VoteCounts    []VoteCount        `gorm:"foreignKey:ElectionUUID" json:"-"`
@@ -109,6 +146,14 @@ func (e *Election) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// BeforeCreate hook to generate UUID for ElectionGroup
+func (g *ElectionGroup) BeforeCreate(tx *gorm.DB) error {
+	if g.UUID == uuid.Nil {
+		g.UUID = uuid.New()
+	}
+	return nil
+}
+
 // BeforeCreate hook to generate UUID for Candidacy
 func (c *Candidacy) BeforeCreate(tx *gorm.DB) error {
 	if c.UUID == uuid.Nil {
@@ -152,6 +197,10 @@ func (User) TableName() string {
 
 func (Election) TableName() string {
 	return "elections"
+}
+
+func (ElectionGroup) TableName() string {
+	return "election_groups"
 }
 
 func (Candidacy) TableName() string {

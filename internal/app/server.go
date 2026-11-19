@@ -23,6 +23,7 @@ type Server struct {
 // NewServer creates a new server instance
 func NewServer(
 	electionService *services.ElectionService,
+	electionGroupService *services.ElectionGroupService,
 	userService *services.UserService,
 	voteService *services.VoteService,
 	candidacyService *services.CandidacyService,
@@ -33,6 +34,7 @@ func NewServer(
 	// Initialize handlers
 	serverHandler := handlers.NewServer(
 		electionService,
+		electionGroupService,
 		userService,
 		voteService,
 		candidacyService,
@@ -44,7 +46,7 @@ func NewServer(
 	e.Use(middleware.Recover())
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins:     []string{"http://localhost:*"}, // SvelteKit dev servers
-		AllowCredentials: true,                                                       // ✅ CRITICAL - allows cookies for auth
+		AllowCredentials: true,                           // ✅ CRITICAL - allows cookies for auth
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Content-Type", "Authorization", "Cookie"}, // Explicit headers
 		MaxAge:           86400,                                               // 24 hours
