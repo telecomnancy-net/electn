@@ -1,15 +1,23 @@
 package main
 
 import (
+	"errors"
 	"log"
+	"os"
 
 	"elect-tn-backend/internal/app"
 	"elect-tn-backend/internal/config"
 	"elect-tn-backend/internal/database"
 	"elect-tn-backend/internal/services"
+
+	"github.com/joho/godotenv"
 )
 
 func main() {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("Warning: could not load .env file: %v", err)
+	}
+
 	// Load configuration
 	cfg, err := config.Load()
 	if err != nil {
