@@ -77,7 +77,7 @@ func (s *ElectionGroupService) GetGroup(groupUUID uuid.UUID) (*models.ElectionGr
 		Where("uuid = ?", groupUUID).
 		First(&group).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election group not found")
+			return nil, ErrElectionGroupNotFound
 		}
 		return nil, fmt.Errorf("failed to get election group: %w", err)
 	}
@@ -88,7 +88,7 @@ func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool)
 	var group models.ElectionGroup
 	if err := s.db.Where("uuid = ?", groupUUID).First(&group).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election group not found")
+			return nil, ErrElectionGroupNotFound
 		}
 		return nil, fmt.Errorf("failed to get election group: %w", err)
 	}
@@ -112,7 +112,7 @@ func (s *ElectionGroupService) DeleteGroup(groupUUID uuid.UUID) error {
 	var group models.ElectionGroup
 	if err := s.db.Where("uuid = ?", groupUUID).First(&group).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("election group not found")
+			return ErrElectionGroupNotFound
 		}
 		return fmt.Errorf("failed to get election group: %w", err)
 	}

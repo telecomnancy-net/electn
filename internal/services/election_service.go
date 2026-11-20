@@ -39,7 +39,7 @@ func (s *ElectionService) GetElection(electionUUID uuid.UUID) (*models.Election,
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election not found")
+			return nil, ErrElectionNotFound
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
@@ -58,14 +58,14 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, title, descript
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election not found")
+			return nil, ErrElectionNotFound
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
 
 	// Check if user is admin or creator
 	if !isAdmin && election.CreatedByUUID != userUUID {
-		return nil, fmt.Errorf("unauthorized: admin or creator access required")
+		return nil, ErrForbidden
 	}
 
 	updates := make(map[string]interface{})
@@ -95,14 +95,14 @@ func (s *ElectionService) DeleteElection(electionUUID uuid.UUID, userUUID uuid.U
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("election not found")
+			return ErrElectionNotFound
 		}
 		return fmt.Errorf("failed to get election: %w", err)
 	}
 
 	// Check if user is admin or creator
 	if !isAdmin && election.CreatedByUUID != userUUID {
-		return fmt.Errorf("unauthorized: admin or creator access required")
+		return ErrForbidden
 	}
 
 	if err := s.db.Delete(&election).Error; err != nil {
@@ -116,14 +116,14 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election not found")
+			return nil, ErrElectionNotFound
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
 
 	// Check if user is admin or creator
 	if !isAdmin && election.CreatedByUUID != userUUID {
-		return nil, fmt.Errorf("unauthorized: admin or creator access required")
+		return nil, ErrForbidden
 	}
 
 	if err := s.db.Model(&election).Update("is_open", isOpen).Error; err != nil {
@@ -138,11 +138,11 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election not found")
+			return nil, ErrElectionNotFound
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
-	
+
 	// Get vote counts with candidate info
 	type VoteResult struct {
 		CandidacyUUID uuid.UUID `json:"candidacy_uuid"`

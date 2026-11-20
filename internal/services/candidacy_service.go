@@ -24,19 +24,23 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("election not found")
+			return nil, ErrElectionNotFound
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
 
 	if election.IsOpen {
-		return nil, fmt.Errorf("cannot submit candidacy to an open election")
+		return nil, ErrCandidacyClosed
 	}
 
 	// Check if user already has a candidacy for this election
 	var existingCandidacy models.Candidacy
-	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingCandidacy).Error; err == nil {
-		return nil, fmt.Errorf("user already has a candidacy for this election")
+	err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingCandidacy).Error
+	if err == nil {
+		return nil, ErrCandidacyExists
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, fmt.Errorf("failed to check existing candidacy: %w", err)
 	}
 
 	// Create candidacy
@@ -110,7 +114,7 @@ func (s *CandidacyService) GetCandidacyByUUID(candidacyUUID uuid.UUID) (*models.
 	var candidacy models.Candidacy
 	if err := s.db.Where("uuid = ?", candidacyUUID).First(&candidacy).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("candidacy not found")
+			return nil, ErrCandidacyNotFound
 		}
 		return nil, fmt.Errorf("failed to get candidacy: %w", err)
 	}
@@ -121,14 +125,14 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 	var candidacy models.Candidacy
 	if err := s.db.Where("uuid = ?", candidacyUUID).First(&candidacy).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("candidacy not found")
+			return ErrCandidacyNotFound
 		}
 		return fmt.Errorf("failed to get candidacy: %w", err)
 	}
 
 	// Check if user owns this candidacy
 	if candidacy.UserUUID != userUUID {
-		return fmt.Errorf("unauthorized: can only withdraw own candidacy")
+		return ErrCandidacyNotOwned
 	}
 
 	// Check if election is still closed
@@ -138,7 +142,7 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 	}
 
 	if election.IsOpen {
-		return fmt.Errorf("cannot withdraw candidacy from an open election")
+		return ErrWithdrawClosed
 	}
 
 	// Start transaction
@@ -173,7 +177,7 @@ func (s *CandidacyService) GetUserCandidacyInElection(electionUUID, userUUID uui
 	var candidacy models.Candidacy
 	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&candidacy).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("candidacy not found")
+			return nil, ErrCandidacyNotFound
 		}
 		return nil, fmt.Errorf("failed to get candidacy: %w", err)
 	}

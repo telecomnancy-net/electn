@@ -1,10 +1,12 @@
 package handlers
 
 import (
-	"elect-tn-backend/internal/api"
-	"fmt"
+	"errors"
 	"net/http"
 	"strings"
+
+	"elect-tn-backend/internal/api"
+	"elect-tn-backend/internal/services"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -116,8 +118,6 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 			Message: stringPtr("Failed to submit candidacy : " + err.Error()),
 		})
 	}
-	fmt.Println("here")
-
 	// Convert to API response
 	uuidVal := types.UUID(candidacy.UUID)
 	electionUuidVal := types.UUID(candidacy.ElectionUUID)
@@ -190,13 +190,23 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 	// Submit vote
 	err = s.voteService.Vote(uuid.UUID(electionUuid), currentUserUUID, candidacyUUID)
 	if err != nil {
-		if err.Error() == "user has already voted in this election" {
+		switch {
+		case errors.Is(err, services.ErrAlreadyVoted):
 			return c.JSON(http.StatusConflict, api.Error{
 				Error:   stringPtr("conflict"),
 				Message: stringPtr("User has already voted in this election"),
 			})
-		}
-		if err.Error() == "candidacy not found" {
+		case errors.Is(err, services.ErrElectionClosed):
+			return c.JSON(http.StatusConflict, api.Error{
+				Error:   stringPtr("election_closed"),
+				Message: stringPtr("Election is not open"),
+			})
+		case errors.Is(err, services.ErrElectionNotFound):
+			return c.JSON(http.StatusNotFound, api.Error{
+				Error:   stringPtr("not_found"),
+				Message: stringPtr("Election not found"),
+			})
+		case errors.Is(err, services.ErrCandidacyNotFound):
 			return c.JSON(http.StatusNotFound, api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Candidacy not found"),
@@ -204,7 +214,7 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 		}
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to submit vote : " + err.Error()),
+			Message: stringPtr("Failed to submit vote"),
 		})
 	}
 
@@ -216,7 +226,7 @@ func (s *ServerHandler) GetElectionLive(c echo.Context, electionUuid types.UUID)
 	// Check if the election is live
 	election, err := s.electionService.GetElection(uuid.UUID(electionUuid))
 	if err != nil {
-		if err.Error() == "election not found" {
+		if errors.Is(err, services.ErrElectionNotFound) {
 			return c.JSON(http.StatusNotFound, api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election not found"),
@@ -238,7 +248,7 @@ func (s *ServerHandler) GetElectionLive(c echo.Context, electionUuid types.UUID)
 	results, err := s.electionService.GetElectionResults(uuid.UUID(electionUuid))
 	if err != nil {
 		// Check for specific error cases
-		if err.Error() == "election not found" {
+		if errors.Is(err, services.ErrElectionNotFound) {
 			return c.JSON(http.StatusNotFound, api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election not found"),

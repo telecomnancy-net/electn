@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 
 	"elect-tn-backend/internal/api"
+	"elect-tn-backend/internal/services"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -77,7 +79,7 @@ func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
 func (s *ServerHandler) GetElectionGroup(c echo.Context, groupUuid types.UUID) error {
 	group, err := s.electionGroupService.GetGroup(uuid.UUID(groupUuid))
 	if err != nil {
-		if err.Error() == "election group not found" {
+		if errors.Is(err, services.ErrElectionGroupNotFound) {
 			return api.GetElectionGroup404JSONResponse(api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election group not found"),
@@ -96,7 +98,7 @@ func (s *ServerHandler) GetElectionGroup(c echo.Context, groupUuid types.UUID) e
 func (s *ServerHandler) DeleteElectionGroup(c echo.Context, groupUuid types.UUID) error {
 	err := s.electionGroupService.DeleteGroup(uuid.UUID(groupUuid))
 	if err != nil {
-		if err.Error() == "election group not found" {
+		if errors.Is(err, services.ErrElectionGroupNotFound) {
 			return api.DeleteElectionGroup404JSONResponse(api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election group not found"),
@@ -127,7 +129,7 @@ func (s *ServerHandler) PostElectionGroupOpen(c echo.Context, groupUuid types.UU
 
 	group, err := s.electionGroupService.ToggleGroupOpen(uuid.UUID(groupUuid), isOpen)
 	if err != nil {
-		if err.Error() == "election group not found" {
+		if errors.Is(err, services.ErrElectionGroupNotFound) {
 			return api.PostElectionGroupOpen404JSONResponse(api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election group not found"),

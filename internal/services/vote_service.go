@@ -27,19 +27,19 @@ func (s *VoteService) CanVote(electionUUID, userUUID uuid.UUID) error {
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("election not found")
+			return ErrElectionNotFound
 		}
 		return fmt.Errorf("failed to get election: %w", err)
 	}
 
 	if !election.IsOpen {
-		return fmt.Errorf("election is not open")
+		return ErrElectionClosed
 	}
 
 	// Check if user has already voted using UserVoteTracking
 	var existingTracking models.UserVoteTracking
 	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingTracking).Error; err == nil {
-		return fmt.Errorf("user has already voted in this election")
+		return ErrAlreadyVoted
 	}
 
 	return nil
@@ -58,7 +58,7 @@ func (s *VoteService) Vote(electionUUID, userUUID, candidacyUUID uuid.UUID) erro
 	var candidacy models.Candidacy
 	if err := s.db.Where("uuid = ? AND election_uuid = ?", candidacyUUID, electionUUID).First(&candidacy).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return fmt.Errorf("candidacy not found")
+			return ErrCandidacyNotFound
 		}
 		return fmt.Errorf("failed to get candidacy: %w", err)
 	}
@@ -75,7 +75,7 @@ func (s *VoteService) Vote(electionUUID, userUUID, candidacyUUID uuid.UUID) erro
 	var existingTracking models.UserVoteTracking
 	if err := tx.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingTracking).Error; err == nil {
 		tx.Rollback()
-		return fmt.Errorf("user has already voted in this election")
+		return ErrAlreadyVoted
 	}
 
 	// Create user vote tracking record

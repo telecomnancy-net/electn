@@ -1,9 +1,11 @@
 package handlers
 
 import (
-	"elect-tn-backend/internal/api"
-	"fmt"
+	"errors"
 	"net/http"
+
+	"elect-tn-backend/internal/api"
+	"elect-tn-backend/internal/services"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -30,9 +32,6 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 
 	// Get current user information from session (authentication already validated by middleware)
 	currentUserUUID, _ := s.GetUserFromSession(c)
-
-	// Debug logging
-	fmt.Printf("DEBUG: Current user UUID from session: %s\n", currentUserUUID.String())
 
 	var description string
 	if req.Description != nil {
@@ -86,13 +85,13 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 		isAdmin,
 	)
 	if err != nil {
-		if err.Error() == "election not found" {
+		if errors.Is(err, services.ErrElectionNotFound) {
 			return api.PutElection404JSONResponse(api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election not found"),
 			}).VisitPutElectionResponse(c.Response())
 		}
-		if err.Error() == "unauthorized: admin or creator access required" {
+		if errors.Is(err, services.ErrForbidden) {
 			return api.PutElection403JSONResponse(api.Error{
 				Error:   stringPtr("forbidden"),
 				Message: stringPtr("Admin or creator access required"),
@@ -117,13 +116,13 @@ func (s *ServerHandler) DeleteElection(c echo.Context, electionUuid types.UUID) 
 
 	err := s.electionService.DeleteElection(uuid.UUID(electionUuid), currentUserUUID, isAdmin)
 	if err != nil {
-		if err.Error() == "election not found" {
+		if errors.Is(err, services.ErrElectionNotFound) {
 			return c.JSON(http.StatusNotFound, api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election not found"),
 			})
 		}
-		if err.Error() == "unauthorized: admin or creator access required" {
+		if errors.Is(err, services.ErrForbidden) {
 			return c.JSON(http.StatusForbidden, api.Error{
 				Error:   stringPtr("forbidden"),
 				Message: stringPtr("Admin or creator access required"),
@@ -176,7 +175,7 @@ func (s *ServerHandler) GetElectionResults(c echo.Context, electionUuid types.UU
 
 	results, err := s.electionService.GetElectionResults(uuid.UUID(electionUuid))
 	if err != nil {
-		if err.Error() == "election not found" {
+		if errors.Is(err, services.ErrElectionNotFound) {
 			return c.JSON(http.StatusNotFound, api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election not found"),
