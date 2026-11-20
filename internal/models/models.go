@@ -82,6 +82,7 @@ type Candidacy struct {
 	UUID         uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
 	UserUUID     uuid.UUID      `gorm:"type:uuid;not null" json:"user_uuid"`
 	ElectionUUID uuid.UUID      `gorm:"type:uuid;not null" json:"election_uuid"`
+	Message      string         `gorm:"type:text" json:"message"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`

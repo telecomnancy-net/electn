@@ -4,6 +4,7 @@ import (
 	"elect-tn-backend/internal/api"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -70,12 +71,14 @@ func (s *ServerHandler) GetElectionCandidacies(c echo.Context, electionUuid type
 		electionUuidVal := types.UUID(candidacy.ElectionUUID)
 		userUuidVal := types.UUID(candidacy.UserUUID)
 		userNamePtr := stringPtr(candidacy.UserName)
+		messagePtr := stringPtr(candidacy.Message)
 
 		apiCandidacies[i] = api.Candidacy{
 			Uuid:         &uuidVal,
 			ElectionUuid: &electionUuidVal,
 			UserUuid:     &userUuidVal,
 			UserName:     userNamePtr,
+			Message:      messagePtr,
 			CreatedAt:    &candidacy.CreatedAt,
 		}
 	}
@@ -91,8 +94,22 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 	// Get current user information from session (authentication already validated by middleware)
 	currentUserUUID, _ := s.GetUserFromSession(c)
 
+	var req api.PostElectionCandidacyJSONRequestBody
+	_ = c.Bind(&req) // Body is optional
+
+	message := ""
+	if req.Message != nil {
+		message = strings.TrimSpace(*req.Message)
+	}
+	if len([]rune(message)) > 500 {
+		return c.JSON(http.StatusBadRequest, api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("Le message ne doit pas dépasser 500 caractères"),
+		})
+	}
+
 	// Submit candidacy
-	candidacy, err := s.candidacyService.SubmitCandidacy(uuid.UUID(electionUuid), currentUserUUID)
+	candidacy, err := s.candidacyService.SubmitCandidacy(uuid.UUID(electionUuid), currentUserUUID, message)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
@@ -106,6 +123,7 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 	electionUuidVal := types.UUID(candidacy.ElectionUUID)
 	userUuidVal := types.UUID(candidacy.UserUUID)
 	namePtr := stringPtr("")
+	messagePtr := stringPtr(candidacy.Message)
 
 	// Use generated response type
 	return api.PostElectionCandidacy201JSONResponse(api.Candidacy{
@@ -113,6 +131,7 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 		ElectionUuid: &electionUuidVal,
 		UserUuid:     &userUuidVal,
 		UserName:     namePtr,
+		Message:      messagePtr,
 		CreatedAt:    &candidacy.CreatedAt,
 	}).VisitPostElectionCandidacyResponse(c.Response())
 }

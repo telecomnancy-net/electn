@@ -348,6 +348,12 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitCandidacyRequest"
       responses:
         "201":
           description: Candidacy submitted successfully
@@ -817,10 +823,22 @@ components:
         user_name:
           type: string
           readOnly: true
+        message:
+          type: string
+          maxLength: 500
+          description: Optional message attached to the candidacy
         created_at:
           type: string
           format: date-time
           readOnly: true
+
+    SubmitCandidacyRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 500
+          description: Optional message attached to the candidacy
 
     ElectionResults:
       type: object

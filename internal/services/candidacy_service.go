@@ -19,7 +19,7 @@ func NewCandidacyService(db *gorm.DB) *CandidacyService {
 	return &CandidacyService{db: db}
 }
 
-func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID) (*models.Candidacy, error) {
+func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, message string) (*models.Candidacy, error) {
 	// Check if election exists and is not closed
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
@@ -43,6 +43,7 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID) (*m
 	candidacy := &models.Candidacy{
 		ElectionUUID: electionUUID,
 		UserUUID:     userUUID,
+		Message:      message,
 	}
 
 	if err := s.db.Create(candidacy).Error; err != nil {
@@ -77,6 +78,7 @@ type CandidacyWithUser struct {
 	UserUUID     uuid.UUID `json:"user_uuid"`
 	ElectionUUID uuid.UUID `json:"election_uuid"`
 	UserName     string    `json:"user_name"`
+	Message      string    `json:"message"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
 }
@@ -89,6 +91,7 @@ func (s *CandidacyService) GetCandidaciesWithUserByElection(electionUUID uuid.UU
 			c.user_uuid,
 			c.election_uuid,
 			u.name as user_name,
+			c.message,
 			c.created_at,
 			c.updated_at
 		FROM candidacies c

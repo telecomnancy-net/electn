@@ -32,9 +32,12 @@ const (
 type Candidacy struct {
 	CreatedAt    *time.Time          `json:"created_at,omitempty"`
 	ElectionUuid *openapi_types.UUID `json:"election_uuid,omitempty"`
-	UserName     *string             `json:"user_name,omitempty"`
-	UserUuid     *openapi_types.UUID `json:"user_uuid,omitempty"`
-	Uuid         *openapi_types.UUID `json:"uuid,omitempty"`
+
+	// Message Optional message attached to the candidacy
+	Message  *string             `json:"message,omitempty"`
+	UserName *string             `json:"user_name,omitempty"`
+	UserUuid *openapi_types.UUID `json:"user_uuid,omitempty"`
+	Uuid     *openapi_types.UUID `json:"uuid,omitempty"`
 }
 
 // CreateElectionGroupRequest defines model for CreateElectionGroupRequest.
@@ -100,6 +103,12 @@ type Error struct {
 	Message *string                 `json:"message,omitempty"`
 }
 
+// SubmitCandidacyRequest defines model for SubmitCandidacyRequest.
+type SubmitCandidacyRequest struct {
+	// Message Optional message attached to the candidacy
+	Message *string `json:"message,omitempty"`
+}
+
 // UpdateElectionRequest defines model for UpdateElectionRequest.
 type UpdateElectionRequest struct {
 	Description   *string `json:"description,omitempty"`
@@ -152,6 +161,9 @@ type PostElectionsJSONRequestBody = CreateElectionRequest
 
 // PutElectionJSONRequestBody defines body for PutElection for application/json ContentType.
 type PutElectionJSONRequestBody = UpdateElectionRequest
+
+// PostElectionCandidacyJSONRequestBody defines body for PostElectionCandidacy for application/json ContentType.
+type PostElectionCandidacyJSONRequestBody = SubmitCandidacyRequest
 
 // PostElectionOpenJSONRequestBody defines body for PostElectionOpen for application/json ContentType.
 type PostElectionOpenJSONRequestBody PostElectionOpenJSONBody
@@ -285,8 +297,10 @@ type ClientInterface interface {
 	// GetElectionCandidacies request
 	GetElectionCandidacies(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostElectionCandidacy request
-	PostElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// PostElectionCandidacyWithBody request with any body
+	PostElectionCandidacyWithBody(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetElectionLive request
 	GetElectionLive(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -539,8 +553,20 @@ func (c *Client) GetElectionCandidacies(ctx context.Context, electionUuid openap
 	return c.Client.Do(req)
 }
 
-func (c *Client) PostElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPostElectionCandidacyRequest(c.Server, electionUuid)
+func (c *Client) PostElectionCandidacyWithBody(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostElectionCandidacyRequestWithBody(c.Server, electionUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostElectionCandidacyRequest(c.Server, electionUuid, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1215,8 +1241,19 @@ func NewGetElectionCandidaciesRequest(server string, electionUuid openapi_types.
 	return req, nil
 }
 
-// NewPostElectionCandidacyRequest generates requests for PostElectionCandidacy
-func NewPostElectionCandidacyRequest(server string, electionUuid openapi_types.UUID) (*http.Request, error) {
+// NewPostElectionCandidacyRequest calls the generic PostElectionCandidacy builder with application/json body
+func NewPostElectionCandidacyRequest(server string, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostElectionCandidacyRequestWithBody(server, electionUuid, "application/json", bodyReader)
+}
+
+// NewPostElectionCandidacyRequestWithBody generates requests for PostElectionCandidacy with any type of body
+func NewPostElectionCandidacyRequestWithBody(server string, electionUuid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -1241,10 +1278,12 @@ func NewPostElectionCandidacyRequest(server string, electionUuid openapi_types.U
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	req, err := http.NewRequest("POST", queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -1568,8 +1607,10 @@ type ClientWithResponsesInterface interface {
 	// GetElectionCandidaciesWithResponse request
 	GetElectionCandidaciesWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetElectionCandidaciesResponse, error)
 
-	// PostElectionCandidacyWithResponse request
-	PostElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error)
+	// PostElectionCandidacyWithBodyWithResponse request with any body
+	PostElectionCandidacyWithBodyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error)
+
+	PostElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error)
 
 	// GetElectionLiveWithResponse request
 	GetElectionLiveWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetElectionLiveResponse, error)
@@ -2285,9 +2326,17 @@ func (c *ClientWithResponses) GetElectionCandidaciesWithResponse(ctx context.Con
 	return ParseGetElectionCandidaciesResponse(rsp)
 }
 
-// PostElectionCandidacyWithResponse request returning *PostElectionCandidacyResponse
-func (c *ClientWithResponses) PostElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error) {
-	rsp, err := c.PostElectionCandidacy(ctx, electionUuid, reqEditors...)
+// PostElectionCandidacyWithBodyWithResponse request with arbitrary body returning *PostElectionCandidacyResponse
+func (c *ClientWithResponses) PostElectionCandidacyWithBodyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error) {
+	rsp, err := c.PostElectionCandidacyWithBody(ctx, electionUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostElectionCandidacyResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error) {
+	rsp, err := c.PostElectionCandidacy(ctx, electionUuid, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -4067,6 +4116,7 @@ func (response GetElectionCandidacies404JSONResponse) VisitGetElectionCandidacie
 
 type PostElectionCandidacyRequestObject struct {
 	ElectionUuid openapi_types.UUID `json:"electionUuid"`
+	Body         *PostElectionCandidacyJSONRequestBody
 }
 
 type PostElectionCandidacyResponseObject interface {
@@ -4780,6 +4830,12 @@ func (sh *strictHandler) PostElectionCandidacy(ctx echo.Context, electionUuid op
 
 	request.ElectionUuid = electionUuid
 
+	var body PostElectionCandidacyJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
 	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
 		return sh.ssi.PostElectionCandidacy(ctx.Request().Context(), request.(PostElectionCandidacyRequestObject))
 	}
@@ -4962,40 +5018,41 @@ func (sh *strictHandler) GetHealth(ctx echo.Context) error {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file
