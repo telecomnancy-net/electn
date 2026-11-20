@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ElectionGroupService struct {
@@ -109,23 +110,44 @@ func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool)
 }
 
 func (s *ElectionGroupService) DeleteGroup(groupUUID uuid.UUID) error {
-	var group models.ElectionGroup
-	if err := s.db.Where("uuid = ?", groupUUID).First(&group).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrElectionGroupNotFound
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		var group models.ElectionGroup
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", groupUUID).First(&group).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionGroupNotFound
+			}
+			return fmt.Errorf("failed to get election group: %w", err)
 		}
-		return fmt.Errorf("failed to get election group: %w", err)
-	}
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("group_uuid = ?", groupUUID).Delete(&models.Election{}).Error; err != nil {
-			return err
+		var elections []models.Election
+		if err := tx.Where("group_uuid = ?", groupUUID).Find(&elections).Error; err != nil {
+			return fmt.Errorf("failed to list group elections: %w", err)
 		}
-		return tx.Delete(&group).Error
+
+		for i := range elections {
+			// Lock each election so no vote can be recorded while it is deleted.
+			var election models.Election
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("uuid = ?", elections[i].UUID).First(&election).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					continue
+				}
+				return fmt.Errorf("failed to lock election: %w", err)
+			}
+
+			if err := deleteElectionData(tx, election.UUID); err != nil {
+				return err
+			}
+			if err := tx.Delete(&election).Error; err != nil {
+				return fmt.Errorf("failed to delete election: %w", err)
+			}
+		}
+
+		if err := tx.Delete(&group).Error; err != nil {
+			return fmt.Errorf("failed to delete election group: %w", err)
+		}
+
+		return nil
 	})
-	if err != nil {
-		return fmt.Errorf("failed to delete election group: %w", err)
-	}
-
-	return nil
 }

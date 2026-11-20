@@ -1,0 +1,105 @@
+package services
+
+import (
+	"errors"
+	"testing"
+
+	"elect-tn-backend/internal/models"
+)
+
+func TestSubmitCandidacyCreatesVoteCount(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "hello")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+	if candidacy.Message != "hello" {
+		t.Fatalf("expected message to be stored, got %q", candidacy.Message)
+	}
+
+	if count := assertRowCount(t, db, &models.VoteCount{}, "candidacy_uuid = ? AND election_uuid = ?", candidacy.UUID, election.UUID); count != 1 {
+		t.Fatalf("expected one vote count row, got %d", count)
+	}
+}
+
+func TestSubmitCandidacyRejectsOpenElection(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, true)
+
+	_, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if !errors.Is(err, ErrCandidacyClosed) {
+		t.Fatalf("expected ErrCandidacyClosed, got %v", err)
+	}
+
+	if count := assertRowCount(t, db, &models.Candidacy{}, "election_uuid = ?", election.UUID); count != 0 {
+		t.Fatalf("expected no candidacy, got %d", count)
+	}
+}
+
+func TestSubmitCandidacyRejectsDuplicate(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	if _, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, ""); err != nil {
+		t.Fatalf("first candidacy: %v", err)
+	}
+
+	_, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if !errors.Is(err, ErrCandidacyExists) {
+		t.Fatalf("expected ErrCandidacyExists, got %v", err)
+	}
+}
+
+func TestWithdrawCandidacyRemovesVoteCount(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	if err := candidacies.WithdrawCandidacy(candidacy.UUID, owner.UUID); err != nil {
+		t.Fatalf("withdraw candidacy: %v", err)
+	}
+
+	if count := assertRowCount(t, db, &models.Candidacy{}, "uuid = ?", candidacy.UUID); count != 0 {
+		t.Fatalf("expected candidacy to be gone, got %d", count)
+	}
+	if count := assertRowCount(t, db, &models.VoteCount{}, "candidacy_uuid = ?", candidacy.UUID); count != 0 {
+		t.Fatalf("expected vote count to be deleted, got %d", count)
+	}
+}
+
+func TestWithdrawCandidacyRejectsOtherUser(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	other := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	err = candidacies.WithdrawCandidacy(candidacy.UUID, other.UUID)
+	if !errors.Is(err, ErrCandidacyNotOwned) {
+		t.Fatalf("expected ErrCandidacyNotOwned, got %v", err)
+	}
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type ElectionService struct {
@@ -92,24 +93,31 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, title, descript
 }
 
 func (s *ElectionService) DeleteElection(electionUUID uuid.UUID, userUUID uuid.UUID, isAdmin bool) error {
-	var election models.Election
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrElectionNotFound
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		// Lock the election so no vote can be recorded while it is deleted.
+		var election models.Election
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionNotFound
+			}
+			return fmt.Errorf("failed to get election: %w", err)
 		}
-		return fmt.Errorf("failed to get election: %w", err)
-	}
 
-	// Check if user is admin or creator
-	if !isAdmin && election.CreatedByUUID != userUUID {
-		return ErrForbidden
-	}
+		if !isAdmin && election.CreatedByUUID != userUUID {
+			return ErrForbidden
+		}
 
-	if err := s.db.Delete(&election).Error; err != nil {
-		return fmt.Errorf("failed to delete election: %w", err)
-	}
+		if err := deleteElectionData(tx, electionUUID); err != nil {
+			return err
+		}
 
-	return nil
+		if err := tx.Delete(&election).Error; err != nil {
+			return fmt.Errorf("failed to delete election: %w", err)
+		}
+
+		return nil
+	})
 }
 
 func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {

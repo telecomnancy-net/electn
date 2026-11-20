@@ -76,6 +76,15 @@ func resetTestDB(t *testing.T, db *gorm.DB) {
 	}
 }
 
+func assertRowCount(t *testing.T, db *gorm.DB, model interface{}, query string, args ...interface{}) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Model(model).Where(query, args...).Count(&count).Error; err != nil {
+		t.Fatalf("count %T: %v", model, err)
+	}
+	return count
+}
+
 func createUser(t *testing.T, db *gorm.DB) *models.User {
 	t.Helper()
 	user := &models.User{

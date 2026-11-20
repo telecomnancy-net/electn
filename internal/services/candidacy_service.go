@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type CandidacyService struct {
@@ -20,49 +21,59 @@ func NewCandidacyService(db *gorm.DB) *CandidacyService {
 }
 
 func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, message string) (*models.Candidacy, error) {
-	// Check if election exists and is not closed
-	var election models.Election
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrElectionNotFound
+	var candidacy *models.Candidacy
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		// Lock the election so its status cannot change and concurrent
+		// submissions from the same user cannot both pass the duplicate check.
+		var election models.Election
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionNotFound
+			}
+			return fmt.Errorf("failed to get election: %w", err)
 		}
-		return nil, fmt.Errorf("failed to get election: %w", err)
-	}
 
-	if election.IsOpen {
-		return nil, ErrCandidacyClosed
-	}
+		if election.IsOpen {
+			return ErrCandidacyClosed
+		}
 
-	// Check if user already has a candidacy for this election
-	var existingCandidacy models.Candidacy
-	err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingCandidacy).Error
-	if err == nil {
-		return nil, ErrCandidacyExists
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, fmt.Errorf("failed to check existing candidacy: %w", err)
-	}
+		// Check if user already has a candidacy for this election
+		var existingCandidacy models.Candidacy
+		err := tx.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).
+			First(&existingCandidacy).Error
+		if err == nil {
+			return ErrCandidacyExists
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("failed to check existing candidacy: %w", err)
+		}
 
-	// Create candidacy
-	candidacy := &models.Candidacy{
-		ElectionUUID: electionUUID,
-		UserUUID:     userUUID,
-		Message:      message,
-	}
+		candidacy = &models.Candidacy{
+			ElectionUUID: electionUUID,
+			UserUUID:     userUUID,
+			Message:      message,
+		}
+		if err := tx.Create(candidacy).Error; err != nil {
+			return fmt.Errorf("failed to create candidacy: %w", err)
+		}
 
-	if err := s.db.Create(candidacy).Error; err != nil {
-		return nil, fmt.Errorf("failed to create candidacy: %w", err)
-	}
+		// The vote counter row must exist before the candidacy is visible,
+		// otherwise votes could not be recorded.
+		voteCount := &models.VoteCount{
+			ElectionUUID:  electionUUID,
+			CandidacyUUID: candidacy.UUID,
+			VoteCount:     0,
+		}
+		if err := tx.Create(voteCount).Error; err != nil {
+			return fmt.Errorf("failed to initialize vote count: %w", err)
+		}
 
-	// Initialize vote count for this candidacy
-	voteCount := &models.VoteCount{
-		ElectionUUID:  electionUUID,
-		CandidacyUUID: candidacy.UUID,
-		VoteCount:     0,
-	}
-
-	if err := s.db.Create(voteCount).Error; err != nil {
-		return nil, fmt.Errorf("failed to initialize vote count: %w", err)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return candidacy, nil
@@ -122,55 +133,44 @@ func (s *CandidacyService) GetCandidacyByUUID(candidacyUUID uuid.UUID) (*models.
 }
 
 func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) error {
-	var candidacy models.Candidacy
-	if err := s.db.Where("uuid = ?", candidacyUUID).First(&candidacy).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrCandidacyNotFound
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		var candidacy models.Candidacy
+		if err := tx.Where("uuid = ?", candidacyUUID).First(&candidacy).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrCandidacyNotFound
+			}
+			return fmt.Errorf("failed to get candidacy: %w", err)
 		}
-		return fmt.Errorf("failed to get candidacy: %w", err)
-	}
 
-	// Check if user owns this candidacy
-	if candidacy.UserUUID != userUUID {
-		return ErrCandidacyNotOwned
-	}
-
-	// Check if election is still closed
-	var election models.Election
-	if err := s.db.Where("uuid = ?", candidacy.ElectionUUID).First(&election).Error; err != nil {
-		return fmt.Errorf("failed to get election: %w", err)
-	}
-
-	if election.IsOpen {
-		return ErrWithdrawClosed
-	}
-
-	// Start transaction
-	tx := s.db.Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
+		if candidacy.UserUUID != userUUID {
+			return ErrCandidacyNotOwned
 		}
-	}()
 
-	// Delete vote counts for this candidacy
-	if err := tx.Where("candidacy_uuid = ?", candidacyUUID).Delete(&models.VoteCount{}).Error; err != nil {
-		tx.Rollback()
-		return fmt.Errorf("failed to delete vote counts: %w", err)
-	}
+		// Lock the election so it cannot be opened between the check and the
+		// deletion of the candidacy.
+		var election models.Election
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", candidacy.ElectionUUID).First(&election).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionNotFound
+			}
+			return fmt.Errorf("failed to get election: %w", err)
+		}
+		if election.IsOpen {
+			return ErrWithdrawClosed
+		}
 
-	// Delete the candidacy
-	if err := tx.Delete(&candidacy).Error; err != nil {
-		tx.Rollback()
-		return fmt.Errorf("failed to delete candidacy: %w", err)
-	}
+		if err := tx.Where("candidacy_uuid = ?", candidacyUUID).
+			Delete(&models.VoteCount{}).Error; err != nil {
+			return fmt.Errorf("failed to delete vote counts: %w", err)
+		}
 
-	// Commit transaction
-	if err := tx.Commit().Error; err != nil {
-		return fmt.Errorf("failed to commit withdrawal transaction: %w", err)
-	}
+		if err := tx.Delete(&candidacy).Error; err != nil {
+			return fmt.Errorf("failed to delete candidacy: %w", err)
+		}
 
-	return nil
+		return nil
+	})
 }
 
 func (s *CandidacyService) GetUserCandidacyInElection(electionUUID, userUUID uuid.UUID) (*models.Candidacy, error) {
