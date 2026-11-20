@@ -37,9 +37,11 @@ func (s *VoteService) CanVote(electionUUID, userUUID uuid.UUID) error {
 		return ErrElectionClosed
 	}
 
-	// Check if user has already voted using UserVoteTracking
-	var existingTracking models.UserVoteTracking
-	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingTracking).Error; err == nil {
+	hasVoted, err := s.voteTrackingExists(electionUUID, userUUID)
+	if err != nil {
+		return err
+	}
+	if hasVoted {
 		return ErrAlreadyVoted
 	}
 
@@ -47,11 +49,22 @@ func (s *VoteService) CanVote(electionUUID, userUUID uuid.UUID) error {
 }
 
 func (s *VoteService) HasVoted(electionUUID, userUUID uuid.UUID) (bool, error) {
-	var existingTracking models.UserVoteTracking
-	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&existingTracking).Error; err == nil {
+	return s.voteTrackingExists(electionUUID, userUUID)
+}
+
+// voteTrackingExists reports whether the user already voted in the election.
+// A database failure is propagated instead of being reported as "has not voted".
+func (s *VoteService) voteTrackingExists(electionUUID, userUUID uuid.UUID) (bool, error) {
+	var tracking models.UserVoteTracking
+	err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).
+		First(&tracking).Error
+	if err == nil {
 		return true, nil
 	}
-	return false, nil
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	return false, fmt.Errorf("failed to check vote tracking: %w", err)
 }
 
 func (s *VoteService) Vote(electionUUID, userUUID, candidacyUUID uuid.UUID) error {
