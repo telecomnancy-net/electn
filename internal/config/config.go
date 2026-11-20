@@ -111,6 +111,11 @@ func (c *Config) Validate() error {
 		if c.SessionSecret == "dev-secret-key-change-in-production" {
 			return fmt.Errorf("cannot use default development secret in production mode")
 		}
+		// Session cookies are signed and encrypted with keys derived from this
+		// secret; a short secret would make them guessable.
+		if len(c.SessionSecret) < 32 {
+			return fmt.Errorf("SESSION_SECRET must be at least 32 characters in production mode")
+		}
 		if c.DatabaseURL == "postgres://user:password@localhost/elections_dev?sslmode=disable" {
 			return fmt.Errorf("cannot use default development database URL in production mode")
 		}

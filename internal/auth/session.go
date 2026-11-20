@@ -1,11 +1,15 @@
 package auth
 
 import (
+	"crypto/sha256"
 	"net/http"
 
 	"github.com/gorilla/sessions"
 	"github.com/labstack/echo/v4"
 )
+
+// sessionMaxAge is how long a login lasts before the browser drops the cookie.
+const sessionMaxAge = 86400 * 7 // 7 days
 
 const (
 	SessionName = "election-session"
@@ -22,14 +26,19 @@ type SessionStore struct {
 
 // NewSessionStore creates a new session store
 func NewSessionStore(sessionSecret string, appMode string) *SessionStore {
-	// Use cookie store for session management
-	store := sessions.NewCookieStore([]byte(sessionSecret))
+	// gorilla/sessions signs cookies with the first key and encrypts them when
+	// a second key is provided. Both keys are derived from SESSION_SECRET with
+	// domain separation, so the session payload (email, name) is not readable
+	// by the client even though it is stored in the cookie.
+	authKey := sha256.Sum256([]byte("session-auth:" + sessionSecret))
+	encryptionKey := sha256.Sum256([]byte("session-encryption:" + sessionSecret))
+	store := sessions.NewCookieStore(authKey[:], encryptionKey[:])
 
 	// Configure session options
 	secure := appMode == "production" // Only secure in production
 	store.Options = &sessions.Options{
 		Path:     "/",
-		MaxAge:   86400 * 7, // 7 days
+		MaxAge:   sessionMaxAge,
 		HttpOnly: true,
 		Secure:   secure,
 		SameSite: http.SameSiteLaxMode,
