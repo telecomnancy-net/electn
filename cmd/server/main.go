@@ -51,6 +51,7 @@ func main() {
 		voteService,
 		candidacyService,
 		cfg,
+		db,
 	)
 
 	// Start server

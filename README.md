@@ -121,10 +121,11 @@ against a database whose name does not contain `test` to avoid wiping dev data.
 | Variable | Required | Development Default | Description |
 |----------|----------|-------------------|-------------|
 | `APP_MODE` | Yes | `development` | Application mode (`development`/`production`) |
-| `SESSION_SECRET` | Production | `dev-secret-key-change-in-production` | Session encryption key |
+| `SESSION_SECRET` | Production | `dev-secret-key-change-in-production` | Session signing/encryption key (at least 32 characters in production) |
 | `DATABASE_URL` | Production | `postgres://...` | PostgreSQL connection string |
 | `GOOGLE_CLIENT_ID` | Production | - | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | Production | - | Google OAuth client secret |
+| `ALLOWED_ORIGINS` | Production | `http://localhost:*` | Comma-separated list of allowed CORS origins |
 | `PORT` | No | `8080` | Server port |
 
 ## 📦 API Endpoints

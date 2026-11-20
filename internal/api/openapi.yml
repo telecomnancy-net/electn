@@ -4,8 +4,11 @@ info:
   description: RESTful API for managing elections, candidacies, and votes
   version: 1.0.0
 servers:
-  - url: http://localhost:8080
-    description: Development server
+  # Relative URL: the API is served from the same origin as the frontend.
+  # A concrete host here would make the request validator reject every
+  # request whose Host header does not match (e.g. in production).
+  - url: /
+    description: Same-origin server
 
 paths:
   /health:

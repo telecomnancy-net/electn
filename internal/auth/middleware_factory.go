@@ -26,6 +26,9 @@ func CreateAuthMiddleware(sessionStore *SessionStore, users UserStore) ([]echo.M
 	// 3. Only allow requests to proceed if both validation and authentication succeed
 	validator := middleware.OapiRequestValidatorWithOptions(swagger,
 		&middleware.Options{
+			// The spec uses a relative server URL, so no Host validation is
+			// performed; silence the generic warning about `servers` being set.
+			SilenceServersWarning: true,
 			Options: openapi3filter.Options{
 				AuthenticationFunc: NewAuthenticator(sessionStore, users),
 			},

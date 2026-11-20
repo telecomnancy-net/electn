@@ -3,18 +3,20 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"golang.org/x/oauth2"
 )
 
 // Config holds all application configuration
 type Config struct {
-	Mode          string
-	Port          string
-	DatabaseURL   string
-	SessionSecret string
-	AppURL        string
-	OAuthConfig   *oauth2.Config
+	Mode           string
+	Port           string
+	DatabaseURL    string
+	SessionSecret  string
+	AppURL         string
+	AllowedOrigins []string
+	OAuthConfig    *oauth2.Config
 }
 
 // LoadConfig loads configuration from environment variables
@@ -84,13 +86,29 @@ func Load() (*Config, error) {
 		AppURL = fmt.Sprintf("http://localhost:%s/auth/me", port)
 	}
 
+	// CORS origins default to local SvelteKit dev servers; production must set
+	// ALLOWED_ORIGINS to the real frontend origin.
+	allowedOrigins := []string{"http://localhost:*"}
+	if raw := os.Getenv("ALLOWED_ORIGINS"); raw != "" {
+		allowedOrigins = nil
+		for _, origin := range strings.Split(raw, ",") {
+			if origin = strings.TrimSpace(origin); origin != "" {
+				allowedOrigins = append(allowedOrigins, origin)
+			}
+		}
+		if len(allowedOrigins) == 0 {
+			return nil, fmt.Errorf("ALLOWED_ORIGINS is set but contains no origin")
+		}
+	}
+
 	config := &Config{
-		Mode:          mode,
-		Port:          port,
-		AppURL:        AppURL,
-		DatabaseURL:   databaseURL,
-		SessionSecret: sessionSecret,
-		OAuthConfig:   oauthConfig,
+		Mode:           mode,
+		Port:           port,
+		AppURL:         AppURL,
+		DatabaseURL:    databaseURL,
+		SessionSecret:  sessionSecret,
+		AllowedOrigins: allowedOrigins,
+		OAuthConfig:    oauthConfig,
 	}
 
 	// Validate configuration

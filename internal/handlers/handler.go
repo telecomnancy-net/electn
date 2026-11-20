@@ -5,6 +5,8 @@ import (
 	"elect-tn-backend/internal/auth"
 	"elect-tn-backend/internal/config"
 	"elect-tn-backend/internal/services"
+
+	"gorm.io/gorm"
 )
 
 // Server implements the API ServerInterface
@@ -18,6 +20,7 @@ type ServerHandler struct {
 	candidacyService     *services.CandidacyService
 	config               *config.Config
 	sessionStore         *auth.SessionStore
+	db                   *gorm.DB
 }
 
 // NewServer creates a new server instance
@@ -28,6 +31,7 @@ func NewServer(
 	voteService *services.VoteService,
 	candidacyService *services.CandidacyService,
 	cfg *config.Config,
+	db *gorm.DB,
 ) *ServerHandler {
 	sessionStore := auth.NewSessionStore(cfg.SessionSecret, cfg.Mode)
 
@@ -39,6 +43,7 @@ func NewServer(
 		candidacyService:     candidacyService,
 		config:               cfg,
 		sessionStore:         sessionStore,
+		db:                   db,
 	}
 }
 
