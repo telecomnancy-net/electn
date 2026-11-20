@@ -47,10 +47,23 @@ func NewSessionStore(sessionSecret string, appMode string) *SessionStore {
 	return &SessionStore{store: store}
 }
 
-// GetSession retrieves the current session
+// GetSession retrieves the current session.
+//
+// A cookie that cannot be decoded (secret rotated, cookie issued before session
+// encryption was enabled, or tampering) is treated as an anonymous session
+// instead of an error: gorilla/sessions still returns a fresh session object,
+// which is overwritten on the next save. Returning the error instead would
+// make every login attempt fail with "Failed to get session" until the user
+// manually cleared their cookies.
 func (s *SessionStore) GetSession(c echo.Context) (*sessions.Session, error) {
-	req := c.Request()
-	return s.store.Get(req, SessionName)
+	session, err := s.store.Get(c.Request(), SessionName)
+	if err != nil {
+		if session == nil {
+			return nil, err
+		}
+		return session, nil
+	}
+	return session, nil
 }
 
 // SaveSession saves the session to the response

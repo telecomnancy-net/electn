@@ -54,6 +54,39 @@ func TestSessionRoundTripsAndIsEncrypted(t *testing.T) {
 	}
 }
 
+// TestLegacyCookieDoesNotBlockLogin covers cookies signed before session
+// encryption was enabled (or with a rotated SESSION_SECRET): decoding fails,
+// but the user must still be able to start a new login.
+func TestLegacyCookieDoesNotBlockLogin(t *testing.T) {
+	legacyStore := sessions.NewCookieStore([]byte("test-secret"))
+
+	e := echo.New()
+	rec := httptest.NewRecorder()
+	c := e.NewContext(httptest.NewRequest(http.MethodGet, "/", nil), rec)
+
+	session, err := legacyStore.New(c.Request(), SessionName)
+	if err != nil {
+		t.Fatalf("create legacy session: %v", err)
+	}
+	session.Values[UserIDKey] = uuid.NewString()
+	session.Values[EmailKey] = "legacy@example.com"
+	if err := session.Save(c.Request(), rec); err != nil {
+		t.Fatalf("save legacy session: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Cookie", rec.Header().Get("Set-Cookie"))
+	readCtx := e.NewContext(req, httptest.NewRecorder())
+
+	store := NewSessionStore("test-secret", "development")
+	if _, err := store.GetSession(readCtx); err != nil {
+		t.Fatalf("undecodable cookie must not fail the request, got: %v", err)
+	}
+	if _, _, _, _, loggedIn := store.GetUser(readCtx); loggedIn {
+		t.Fatal("legacy cookie must be treated as logged out")
+	}
+}
+
 func TestSessionRejectsTamperedCookie(t *testing.T) {
 	store := NewSessionStore("test-secret", "development")
 	userID := uuid.New()
