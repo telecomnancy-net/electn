@@ -21,7 +21,13 @@ func (s *ServerHandler) GetElections(c echo.Context) error {
 		})
 	}
 
-	elections, _ := s.electionService.ListElections() // Assume service works
+	elections, err := s.electionService.ListElections()
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to list elections"),
+		})
+	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"elections": elections,
@@ -100,7 +106,12 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 	}
 
 	var req api.PostElectionCandidacyJSONRequestBody
-	_ = c.Bind(&req) // Body is optional
+	if err := c.Bind(&req); err != nil {
+		return api.PostElectionCandidacy400JSONResponse(api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("Failed to parse request body"),
+		}).VisitPostElectionCandidacyResponse(c.Response())
+	}
 
 	message := ""
 	if req.Message != nil {
@@ -116,9 +127,26 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 	// Submit candidacy
 	candidacy, err := s.candidacyService.SubmitCandidacy(uuid.UUID(electionUuid), currentUserUUID, message)
 	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrElectionNotFound):
+			return api.PostElectionCandidacy404JSONResponse(api.Error{
+				Error:   stringPtr("not_found"),
+				Message: stringPtr("Election not found"),
+			}).VisitPostElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrCandidacyClosed):
+			return api.PostElectionCandidacy400JSONResponse(api.Error{
+				Error:   stringPtr("election_open"),
+				Message: stringPtr("Candidacies cannot be submitted once the election is open"),
+			}).VisitPostElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrCandidacyExists):
+			return api.PostElectionCandidacy400JSONResponse(api.Error{
+				Error:   stringPtr("candidacy_exists"),
+				Message: stringPtr("You already submitted a candidacy for this election"),
+			}).VisitPostElectionCandidacyResponse(c.Response())
+		}
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to submit candidacy : " + err.Error()),
+			Message: stringPtr("Failed to submit candidacy"),
 		})
 	}
 	// Convert to API response
@@ -155,7 +183,7 @@ func (s *ServerHandler) GetElectionVote(c echo.Context, electionUuid types.UUID)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to check if user has voted : " + err.Error()),
+			Message: stringPtr("Failed to check if user has voted"),
 		})
 	}
 
@@ -243,7 +271,7 @@ func (s *ServerHandler) GetElectionLive(c echo.Context, electionUuid types.UUID)
 		}
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
-			Message: stringPtr(err.Error()),
+			Message: stringPtr("Failed to get election results"),
 		})
 	}
 
@@ -265,7 +293,7 @@ func (s *ServerHandler) GetElectionLive(c echo.Context, electionUuid types.UUID)
 		}
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
-			Message: stringPtr(err.Error()),
+			Message: stringPtr("Failed to get election results"),
 		})
 	}
 

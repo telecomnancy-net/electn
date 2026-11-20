@@ -149,12 +149,19 @@ func (s *ServerHandler) DeleteElection(c echo.Context, electionUuid types.UUID) 
 func (s *ServerHandler) PostElectionOpen(c echo.Context, electionUuid types.UUID) error {
 	// Authorization handled by middleware
 
-	// Parse request body for isOpen flag
-	var req struct {
-		IsOpen bool `json:"is_open"`
+	var req api.PostElectionOpenJSONRequestBody
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("Failed to parse request body"),
+		})
 	}
-
-	_ = c.Bind(&req) // Ignore binding errors for simplicity
+	if req.IsOpen == nil {
+		return c.JSON(http.StatusBadRequest, api.Error{
+			Error:   stringPtr("invalid_request"),
+			Message: stringPtr("is_open is required"),
+		})
+	}
 
 	// Get current user information from session (authentication already validated by middleware)
 	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
@@ -162,24 +169,35 @@ func (s *ServerHandler) PostElectionOpen(c echo.Context, electionUuid types.UUID
 		return unauthorized(c)
 	}
 
-	if s.electionService != nil {
-		election, err := s.electionService.ToggleElectionOpen(uuid.UUID(electionUuid), req.IsOpen, currentUserUUID, isAdmin)
-		if err != nil {
-			return c.JSON(http.StatusInternalServerError, api.Error{
-				Error:   stringPtr("internal_error"),
-				Message: stringPtr("Failed to update election status"),
-			})
-		}
-
-		// Convert to API response
-		return c.JSON(http.StatusOK, electionToAPI(election))
+	if s.electionService == nil {
+		return c.JSON(http.StatusServiceUnavailable, api.Error{
+			Error:   stringPtr("service_unavailable"),
+			Message: stringPtr("Election service is not available"),
+		})
 	}
 
-	return c.JSON(http.StatusOK, map[string]interface{}{
-		"uuid":            electionUuid,
-		"is_open":         req.IsOpen,
-		"is_live_results": false,
-	})
+	election, err := s.electionService.ToggleElectionOpen(uuid.UUID(electionUuid), *req.IsOpen, currentUserUUID, isAdmin)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrElectionNotFound):
+			return api.PostElectionOpen404JSONResponse(api.Error{
+				Error:   stringPtr("not_found"),
+				Message: stringPtr("Election not found"),
+			}).VisitPostElectionOpenResponse(c.Response())
+		case errors.Is(err, services.ErrForbidden):
+			return api.PostElectionOpen403JSONResponse(api.Error{
+				Error:   stringPtr("forbidden"),
+				Message: stringPtr("Admin access required"),
+			}).VisitPostElectionOpenResponse(c.Response())
+		}
+		return c.JSON(http.StatusInternalServerError, api.Error{
+			Error:   stringPtr("internal_error"),
+			Message: stringPtr("Failed to update election status"),
+		})
+	}
+
+	return api.PostElectionOpen200JSONResponse(electionToAPI(election)).
+		VisitPostElectionOpenResponse(c.Response())
 }
 
 func (s *ServerHandler) GetElectionResults(c echo.Context, electionUuid types.UUID) error {
@@ -195,7 +213,7 @@ func (s *ServerHandler) GetElectionResults(c echo.Context, electionUuid types.UU
 		}
 		return c.JSON(http.StatusInternalServerError, api.Error{
 			Error:   stringPtr("internal_error"),
-			Message: stringPtr(err.Error()),
+			Message: stringPtr("Failed to get election results"),
 		})
 	}
 
