@@ -8,6 +8,10 @@ import (
 	"golang.org/x/oauth2"
 )
 
+// defaultFrontendURL is where the browser is sent after a successful login
+// when APP_URL is not set. It matches the SvelteKit dev server origin.
+const defaultFrontendURL = "http://localhost:5173/"
+
 // Config holds all application configuration
 type Config struct {
 	Mode           string
@@ -81,9 +85,11 @@ func Load() (*Config, error) {
 		},
 	}
 
-	AppURL := os.Getenv("APP_URL")
-	if AppURL == "" {
-		AppURL = fmt.Sprintf("http://localhost:%s/auth/me", port)
+	// APP_URL is the frontend URL the user is redirected to after login.
+	// It must not point at the backend: /auth/callback is an API endpoint.
+	appURL := os.Getenv("APP_URL")
+	if appURL == "" {
+		appURL = defaultFrontendURL
 	}
 
 	// CORS origins default to local SvelteKit dev servers; production must set
@@ -104,7 +110,7 @@ func Load() (*Config, error) {
 	config := &Config{
 		Mode:           mode,
 		Port:           port,
-		AppURL:         AppURL,
+		AppURL:         appURL,
 		DatabaseURL:    databaseURL,
 		SessionSecret:  sessionSecret,
 		AllowedOrigins: allowedOrigins,

@@ -202,9 +202,9 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 		}).VisitGetAuthCallbackResponse(c.Response())
 	}
 
-	// Redirect to application after successful authentication
-	redirectURL := s.config.AppURL
-	return c.Redirect(http.StatusFound, redirectURL)
+	// Send the browser to the frontend: the backend callback only establishes
+	// the session and must not be the final page the user lands on.
+	return c.Redirect(http.StatusFound, s.config.AppURL)
 }
 
 func (s *ServerHandler) GetAuthLogout(c echo.Context) error {

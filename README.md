@@ -126,7 +126,12 @@ against a database whose name does not contain `test` to avoid wiping dev data.
 | `GOOGLE_CLIENT_ID` | Production | - | Google OAuth client ID |
 | `GOOGLE_CLIENT_SECRET` | Production | - | Google OAuth client secret |
 | `ALLOWED_ORIGINS` | Production | `http://localhost:*` | Comma-separated list of allowed CORS origins |
+| `APP_URL` | Production | `http://localhost:5173/` | Frontend URL the browser is redirected to after login |
 | `PORT` | No | `8080` | Server port |
+
+After a successful OAuth login the backend only establishes the session and
+redirects to `APP_URL`. Point it at the frontend (for example
+`https://app.example.com/`), never at `/auth/me` or `/auth/callback`.
 
 ## 📦 API Endpoints
 
