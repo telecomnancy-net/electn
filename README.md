@@ -91,20 +91,30 @@ cat api/openapi.yml
 
 ## 🧪 Testing
 
+The service tests run against a dedicated PostgreSQL database. Create it once:
+
 ```bash
-# Run all tests
-go test ./...
-
-# Run specific package tests
-go test ./pkg/election
-go test ./pkg/config
-
-# Run with coverage
-go test -cover ./...
-
-# Run integration tests
-go test -tags=integration ./test/...
+# From the dev Postgres container
+docker exec electTN-postgres-dev psql -U electTN -d electTN -c "CREATE DATABASE electtn_test"
 ```
+
+Then run:
+
+```bash
+# ./... walks the root-owned postgres_data/ directory, so target packages explicitly
+go test ./cmd/... ./internal/... -count=1
+
+# Verbose service tests
+go test ./internal/services -v -count=1
+
+# Point the suite at another instance (the database name must contain "test")
+TEST_DATABASE_URL="postgres://user:pass@localhost:5432/electtn_test?sslmode=disable" \
+  go test ./internal/services -v
+```
+
+Tests are skipped when PostgreSQL is unreachable, and the suite refuses to run
+against a database whose name does not contain `test` to avoid wiping dev data.
+`scripts/integration-test.sh` exercises the HTTP API against a running server.
 
 ## 🚦 Environment Variables
 
