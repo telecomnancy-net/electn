@@ -12,7 +12,7 @@ import (
 
 // CreateAuthMiddleware creates the oapi-codegen validation middleware with authentication
 // This replaces the global auth middleware and integrates authentication with request validation
-func CreateAuthMiddleware(sessionStore *SessionStore) ([]echo.MiddlewareFunc, error) {
+func CreateAuthMiddleware(sessionStore *SessionStore, users UserStore) ([]echo.MiddlewareFunc, error) {
 	// Get the OpenAPI spec
 	swagger, err := api.GetSwagger()
 	if err != nil {
@@ -27,7 +27,7 @@ func CreateAuthMiddleware(sessionStore *SessionStore) ([]echo.MiddlewareFunc, er
 	validator := middleware.OapiRequestValidatorWithOptions(swagger,
 		&middleware.Options{
 			Options: openapi3filter.Options{
-				AuthenticationFunc: NewAuthenticator(sessionStore),
+				AuthenticationFunc: NewAuthenticator(sessionStore, users),
 			},
 		})
 

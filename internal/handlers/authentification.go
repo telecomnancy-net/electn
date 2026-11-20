@@ -184,7 +184,7 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 	}
 
 	// Create or update user in database
-	user, err := s.userService.CreateOrUpdateUser(googleUser.Email, googleUser.Name, token.AccessToken)
+	user, err := s.userService.CreateOrUpdateUser(googleUser.Email, googleUser.Name)
 	if err != nil {
 		fmt.Printf("Failed to create/update user: %v\n", err)
 		return api.GetAuthCallback500JSONResponse(api.Error{

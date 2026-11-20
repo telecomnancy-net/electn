@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"elect-tn-backend/internal/api"
+	"elect-tn-backend/internal/auth"
 	"elect-tn-backend/internal/models"
 	"elect-tn-backend/internal/services"
 
@@ -101,6 +102,14 @@ func electionGroupToAPI(group *models.ElectionGroup) api.ElectionGroup {
 // Authentication is already validated by the middleware, so an error here means
 // the session is corrupt and the request must be rejected instead of panicking.
 func (s *ServerHandler) GetUserFromSession(c echo.Context) (userID uuid.UUID, isAdmin bool, err error) {
+	// The authenticator stores the user freshly loaded from the database, so
+	// role changes apply immediately instead of using the session snapshot.
+	if value := c.Get(auth.UserContextKey); value != nil {
+		if user, ok := value.(*models.User); ok {
+			return user.UUID, user.IsAdmin, nil
+		}
+	}
+
 	userIDStr, _, _, isAdmin, loggedIn := s.sessionStore.GetUser(c)
 	if !loggedIn {
 		return uuid.Nil, false, services.ErrNotAuthenticated

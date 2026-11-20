@@ -18,12 +18,11 @@ func NewUserService(db *gorm.DB) *UserService {
 	return &UserService{db: db}
 }
 
-func (s *UserService) CreateUser(email, name string, isAdmin bool, oauthToken string) (*models.User, error) {
+func (s *UserService) CreateUser(email, name string, isAdmin bool) (*models.User, error) {
 	user := &models.User{
-		Email:      email,
-		Name:       name,
-		IsAdmin:    isAdmin,
-		OAuthToken: oauthToken,
+		Email:   email,
+		Name:    name,
+		IsAdmin: isAdmin,
 	}
 
 	if err := s.db.Create(user).Error; err != nil {
@@ -55,15 +54,14 @@ func (s *UserService) GetUserByEmail(email string) (*models.User, error) {
 	return &user, nil
 }
 
-func (s *UserService) CreateOrUpdateUser(email, name, oauthToken string) (*models.User, error) {
+func (s *UserService) CreateOrUpdateUser(email, name string) (*models.User, error) {
 	var user models.User
 	if err := s.db.Where("email = ?", email).First(&user).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// Create new user
 			newUser := &models.User{
-				Email:      email,
-				Name:       name,
-				OAuthToken: oauthToken,
+				Email: email,
+				Name:  name,
 			}
 			if err := s.db.Create(newUser).Error; err != nil {
 				return nil, fmt.Errorf("failed to create user: %w", err)
@@ -75,8 +73,7 @@ func (s *UserService) CreateOrUpdateUser(email, name, oauthToken string) (*model
 
 	// Update existing user
 	if err := s.db.Model(&user).Where("uuid = ?", user.UUID).Updates(map[string]interface{}{
-		"name":         name,
-		"o_auth_token": oauthToken,
+		"name": name,
 	}).Error; err != nil {
 		return nil, fmt.Errorf("failed to update user: %w", err)
 	}

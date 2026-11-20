@@ -8,14 +8,13 @@ import (
 )
 
 type User struct {
-	UUID       uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
-	Email      string         `gorm:"uniqueIndex;not null" json:"email"`
-	Name       string         `gorm:"not null" json:"name"`
-	IsAdmin    bool           `gorm:"default:false" json:"is_admin"`
-	OAuthToken string         `gorm:"type:text" json:"-"`
-	CreatedAt  time.Time      `json:"created_at"`
-	UpdatedAt  time.Time      `json:"updated_at"`
-	DeletedAt  gorm.DeletedAt `gorm:"index" json:"-"`
+	UUID      uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
+	Email     string         `gorm:"uniqueIndex;not null" json:"email"`
+	Name      string         `gorm:"not null" json:"name"`
+	IsAdmin   bool           `gorm:"default:false" json:"is_admin"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Relations
 	CreatedElections []Election         `gorm:"foreignKey:CreatedByUUID" json:"-"`

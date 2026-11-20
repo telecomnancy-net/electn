@@ -54,7 +54,7 @@ func NewServer(
 
 	// Authentication and validation middleware (replaces old auth middleware)
 	// This integrates with oapi-codegen to handle authentication during request validation
-	authValidationMiddleware, err := auth.CreateAuthMiddleware(serverHandler.GetSessionStore())
+	authValidationMiddleware, err := auth.CreateAuthMiddleware(serverHandler.GetSessionStore(), userService)
 	if err != nil {
 		log.Fatalf("Failed to create auth validation middleware: %v", err)
 	}
