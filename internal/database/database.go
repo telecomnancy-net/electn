@@ -23,7 +23,8 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 
 	// Open database connection using PostgreSQL
 	db, err := gorm.Open(postgres.Open(cfg.DatabaseURL), &gorm.Config{
-		Logger: logger.Default.LogMode(logLevel),
+		Logger:         logger.Default.LogMode(logLevel),
+		TranslateError: true, // maps driver errors to gorm.ErrDuplicatedKey, etc.
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
