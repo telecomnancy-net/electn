@@ -1,8 +1,12 @@
 package handlers
 
 import (
+	"fmt"
+	"net/http"
+
 	"elect-tn-backend/internal/api"
 	"elect-tn-backend/internal/models"
+	"elect-tn-backend/internal/services"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
@@ -93,9 +97,27 @@ func electionGroupToAPI(group *models.ElectionGroup) api.ElectionGroup {
 	}
 }
 
-// GetUserFromSession safely retrieves current user information from session
-// Authentication and authorization are already validated by middleware at this point
-func (s *ServerHandler) GetUserFromSession(c echo.Context) (userID uuid.UUID, isAdmin bool) {
-	userIDStr, _, _, isAdmin, _ := s.sessionStore.GetUser(c)
-	return uuid.MustParse(userIDStr), isAdmin
+// GetUserFromSession retrieves the current user from the session.
+// Authentication is already validated by the middleware, so an error here means
+// the session is corrupt and the request must be rejected instead of panicking.
+func (s *ServerHandler) GetUserFromSession(c echo.Context) (userID uuid.UUID, isAdmin bool, err error) {
+	userIDStr, _, _, isAdmin, loggedIn := s.sessionStore.GetUser(c)
+	if !loggedIn {
+		return uuid.Nil, false, services.ErrNotAuthenticated
+	}
+
+	userID, err = uuid.Parse(userIDStr)
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("invalid user id in session: %w", err)
+	}
+
+	return userID, isAdmin, nil
+}
+
+// unauthorized is returned when the session exists but cannot be trusted.
+func unauthorized(c echo.Context) error {
+	return c.JSON(http.StatusUnauthorized, api.Error{
+		Error:   stringPtr("unauthorized"),
+		Message: stringPtr("Invalid or expired session"),
+	})
 }

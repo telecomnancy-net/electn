@@ -210,16 +210,27 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 func (s *ServerHandler) GetAuthLogout(c echo.Context) error {
 	// Clear the session
 	_ = s.sessionStore.ClearSession(c) // Ignore errors in session clearing
-	
+
 	return api.GetAuthLogout200Response(api.GetAuthLogout200Response{}).VisitGetAuthLogoutResponse(c.Response())
 }
 
 func (s *ServerHandler) GetAuthMe(c echo.Context) error {
 	// Get user info from session (authentication already validated by oapi-codegen middleware)
-	userIDStr, email, name, isAdmin, _ := s.sessionStore.GetUser(c)
+	userIDStr, email, name, isAdmin, loggedIn := s.sessionStore.GetUser(c)
+	if !loggedIn {
+		return api.GetAuthMe401JSONResponse(api.Error{
+			Error:   stringPtr("unauthorized"),
+			Message: stringPtr("Authentication required"),
+		}).VisitGetAuthMeResponse(c.Response())
+	}
 
-	// Parse UUID (should be valid since middleware validated authentication)
-	userUUID, _ := uuid.Parse(userIDStr)
+	userUUID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		return api.GetAuthMe401JSONResponse(api.Error{
+			Error:   stringPtr("unauthorized"),
+			Message: stringPtr("Invalid or expired session"),
+		}).VisitGetAuthMeResponse(c.Response())
+	}
 
 	// Get user from database to get complete info
 	if s.userService != nil {

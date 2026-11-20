@@ -31,7 +31,10 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 	}
 
 	// Get current user information from session (authentication already validated by middleware)
-	currentUserUUID, _ := s.GetUserFromSession(c)
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	var description string
 	if req.Description != nil {
@@ -74,7 +77,10 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 	}
 
 	// Get current user information from session
-	currentUserUUID, isAdmin := s.GetUserFromSession(c)
+	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	election, err := s.electionService.UpdateElection(
 		uuid.UUID(electionUuid),
@@ -112,9 +118,12 @@ func (s *ServerHandler) DeleteElection(c echo.Context, electionUuid types.UUID) 
 	// Authorization handled by middleware
 
 	// Get current user information from session
-	currentUserUUID, isAdmin := s.GetUserFromSession(c)
+	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
-	err := s.electionService.DeleteElection(uuid.UUID(electionUuid), currentUserUUID, isAdmin)
+	err = s.electionService.DeleteElection(uuid.UUID(electionUuid), currentUserUUID, isAdmin)
 	if err != nil {
 		if errors.Is(err, services.ErrElectionNotFound) {
 			return c.JSON(http.StatusNotFound, api.Error{
@@ -148,7 +157,10 @@ func (s *ServerHandler) PostElectionOpen(c echo.Context, electionUuid types.UUID
 	_ = c.Bind(&req) // Ignore binding errors for simplicity
 
 	// Get current user information from session (authentication already validated by middleware)
-	currentUserUUID, isAdmin := s.GetUserFromSession(c)
+	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	if s.electionService != nil {
 		election, err := s.electionService.ToggleElectionOpen(uuid.UUID(electionUuid), req.IsOpen, currentUserUUID, isAdmin)

@@ -94,7 +94,10 @@ func (s *ServerHandler) GetElectionCandidacies(c echo.Context, electionUuid type
 func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types.UUID) error {
 
 	// Get current user information from session (authentication already validated by middleware)
-	currentUserUUID, _ := s.GetUserFromSession(c)
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	var req api.PostElectionCandidacyJSONRequestBody
 	_ = c.Bind(&req) // Body is optional
@@ -142,7 +145,10 @@ func (s *ServerHandler) GetElectionVote(c echo.Context, electionUuid types.UUID)
 	}
 
 	// Get current user information from session (authentication already validated by middleware)
-	currentUserUUID, _ := s.GetUserFromSession(c)
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	// Check if user has voted for this election
 	hasVoted, err := s.voteService.HasVoted(electionUuid, currentUserUUID)
@@ -185,7 +191,10 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 	}
 
 	// Get current user information from session (authentication already validated by middleware)
-	currentUserUUID, _ := s.GetUserFromSession(c)
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	// Submit vote
 	err = s.voteService.Vote(uuid.UUID(electionUuid), currentUserUUID, candidacyUUID)

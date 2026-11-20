@@ -47,7 +47,10 @@ func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
 		}).VisitPostElectionGroupsResponse(c.Response())
 	}
 
-	currentUserUUID, _ := s.GetUserFromSession(c)
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
 
 	var description string
 	if req.Description != nil {
