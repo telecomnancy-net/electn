@@ -83,17 +83,20 @@ type ElectionGroup struct {
 	Uuid          *openapi_types.UUID `json:"uuid,omitempty"`
 }
 
+// ElectionResult defines model for ElectionResult.
+type ElectionResult struct {
+	CandidacyUuid *openapi_types.UUID `json:"candidacy_uuid,omitempty"`
+	CandidateName *string             `json:"candidate_name,omitempty"`
+	Percentage    *float32            `json:"percentage,omitempty"`
+	VoteCount     *int32              `json:"vote_count,omitempty"`
+}
+
 // ElectionResults defines model for ElectionResults.
 type ElectionResults struct {
 	ElectionTitle *string             `json:"election_title,omitempty"`
 	ElectionUuid  *openapi_types.UUID `json:"election_uuid,omitempty"`
-	Results       *[]struct {
-		CandidacyUuid *openapi_types.UUID `json:"candidacy_uuid,omitempty"`
-		CandidateName *string             `json:"candidate_name,omitempty"`
-		Percentage    *float32            `json:"percentage,omitempty"`
-		VoteCount     *int32              `json:"vote_count,omitempty"`
-	} `json:"results,omitempty"`
-	TotalVotes *int32 `json:"total_votes,omitempty"`
+	Results       *[]ElectionResult   `json:"results,omitempty"`
+	TotalVotes    *int32              `json:"total_votes,omitempty"`
 }
 
 // Error defines model for Error.
@@ -2016,6 +2019,7 @@ type GetElectionLiveResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *ElectionResults
+	JSON403      *Error
 	JSON404      *Error
 }
 
@@ -2116,6 +2120,7 @@ type PostElectionVoteResponse struct {
 	JSON400      *Error
 	JSON401      *Error
 	JSON404      *Error
+	JSON409      *Error
 }
 
 // Status returns HTTPResponse.Status
@@ -2989,6 +2994,13 @@ func ParseGetElectionLiveResponse(rsp *http.Response) (*GetElectionLiveResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -3158,6 +3170,13 @@ func ParsePostElectionVoteResponse(rsp *http.Response) (*PostElectionVoteRespons
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -4176,6 +4195,15 @@ func (response GetElectionLive200JSONResponse) VisitGetElectionLiveResponse(w ht
 	return json.NewEncoder(w).Encode(response)
 }
 
+type GetElectionLive403JSONResponse Error
+
+func (response GetElectionLive403JSONResponse) VisitGetElectionLiveResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type GetElectionLive404JSONResponse Error
 
 func (response GetElectionLive404JSONResponse) VisitGetElectionLiveResponse(w http.ResponseWriter) error {
@@ -4334,6 +4362,15 @@ type PostElectionVote404JSONResponse Error
 func (response PostElectionVote404JSONResponse) VisitPostElectionVoteResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionVote409JSONResponse Error
+
+func (response PostElectionVote409JSONResponse) VisitPostElectionVoteResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -5018,41 +5055,41 @@ func (sh *strictHandler) GetHealth(ctx echo.Context) error {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"OqEjuv68/isAAP//XGsHVpZBAAA=",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"fmt"
 	"net/http"
 
 	"elect-tn-backend/internal/api"
@@ -19,24 +18,13 @@ func stringPtr(s string) *string {
 	return &s
 }
 
-// Helper function to convert bool to pointer bool
-func boolPtr(b bool) *bool {
-	return &b
-}
-
-// Helper function to convert int to pointer int32
-func int32Ptr(i int32) *int32 {
-	return &i
-}
-
-// Helper function to convert float32 to pointer float32
-func float32Ptr(f float32) *float32 {
-	return &f
-}
-
-// Helper function to convert UUID to types.UUID
-func typesUUID(uuid uuid.UUID) types.UUID {
-	return types.UUID(uuid)
+// apiError builds the generated Error payload so every handler returns the same
+// shape without repeating pointer boilerplate.
+func apiError(code, message string) api.Error {
+	return api.Error{
+		Error:   stringPtr(code),
+		Message: stringPtr(message),
+	}
 }
 
 // electionToAPI converts an election model to its API representation.
@@ -98,29 +86,50 @@ func electionGroupToAPI(group *models.ElectionGroup) api.ElectionGroup {
 	}
 }
 
+// electionResultsToAPI converts the service result rows to the generated API
+// type. Keeping the conversion here isolates the wire shape from the model.
+func electionResultsToAPI(results *models.ElectionResults) api.ElectionResults {
+	electionUUID := types.UUID(results.ElectionUUID)
+	title := results.ElectionTitle
+	totalVotes := int32(results.TotalVotes)
+
+	rows := make([]api.ElectionResult, len(results.Results))
+	for i, row := range results.Results {
+		candidacyUUID := types.UUID(row.CandidacyUUID)
+		candidateName := row.CandidateName
+		voteCount := int32(row.VoteCount)
+		percentage := float32(row.Percentage)
+		rows[i] = api.ElectionResult{
+			CandidacyUuid: &candidacyUUID,
+			CandidateName: &candidateName,
+			VoteCount:     &voteCount,
+			Percentage:    &percentage,
+		}
+	}
+
+	return api.ElectionResults{
+		ElectionUuid:  &electionUUID,
+		ElectionTitle: &title,
+		TotalVotes:    &totalVotes,
+		Results:       &rows,
+	}
+}
+
 // GetUserFromSession retrieves the current user from the session.
 // Authentication is already validated by the middleware, so an error here means
 // the session is corrupt and the request must be rejected instead of panicking.
 func (s *ServerHandler) GetUserFromSession(c echo.Context) (userID uuid.UUID, isAdmin bool, err error) {
 	// The authenticator stores the user freshly loaded from the database, so
 	// role changes apply immediately instead of using the session snapshot.
-	if value := c.Get(auth.UserContextKey); value != nil {
-		if user, ok := value.(*models.User); ok {
-			return user.UUID, user.IsAdmin, nil
-		}
-	}
-
-	userIDStr, _, _, isAdmin, loggedIn := s.sessionStore.GetUser(c)
-	if !loggedIn {
+	// Fail closed: an authenticated route without this value is a bug, and the
+	// old fallback trusted an admin flag that could be stale.
+	value := c.Get(auth.UserContextKey)
+	user, ok := value.(*models.User)
+	if !ok || user == nil {
 		return uuid.Nil, false, services.ErrNotAuthenticated
 	}
 
-	userID, err = uuid.Parse(userIDStr)
-	if err != nil {
-		return uuid.Nil, false, fmt.Errorf("invalid user id in session: %w", err)
-	}
-
-	return userID, isAdmin, nil
+	return user.UUID, user.IsAdmin, nil
 }
 
 // unauthorized is returned when the session exists but cannot be trusted.

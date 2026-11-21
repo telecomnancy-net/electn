@@ -446,7 +446,7 @@ paths:
         "201":
           description: Vote submitted successfully
         "400":
-          description: Cannot vote (election closed, already voted, etc.)
+          description: Invalid request (missing or malformed candidacy_uuid)
           content:
             application/json:
               schema:
@@ -459,6 +459,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Election or candidacy not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (already voted or election closed)
           content:
             application/json:
               schema:
@@ -515,8 +521,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ElectionResults"
+        "403":
+          description: Live results are not enabled for this election
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
-          description: Election not found or live results disabled
+          description: Election not found
           content:
             application/json:
               schema:
@@ -857,19 +869,22 @@ components:
         results:
           type: array
           items:
-            type: object
-            properties:
-              candidacy_uuid:
-                type: string
-                format: uuid
-              candidate_name:
-                type: string
-              vote_count:
-                type: integer
-                format: int32
-              percentage:
-                type: number
-                format: float
+            $ref: "#/components/schemas/ElectionResult"
+
+    ElectionResult:
+      type: object
+      properties:
+        candidacy_uuid:
+          type: string
+          format: uuid
+        candidate_name:
+          type: string
+        vote_count:
+          type: integer
+          format: int32
+        percentage:
+          type: number
+          format: float
 
     Error:
       type: object

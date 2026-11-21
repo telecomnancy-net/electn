@@ -15,10 +15,7 @@ import (
 func (s *ServerHandler) GetElectionGroups(c echo.Context) error {
 	groups, err := s.electionGroupService.ListGroups()
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, api.Error{
-			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to list election groups"),
-		})
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to list election groups"))
 	}
 
 	apiGroups := make([]api.ElectionGroup, len(groups))
@@ -26,25 +23,21 @@ func (s *ServerHandler) GetElectionGroups(c echo.Context) error {
 		apiGroups[i] = electionGroupToAPI(group)
 	}
 
-	return c.JSON(http.StatusOK, map[string]interface{}{
-		"groups": apiGroups,
-	})
+	return api.GetElectionGroups200JSONResponse{
+		Groups: &apiGroups,
+	}.VisitGetElectionGroupsResponse(c.Response())
 }
 
 func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
 	var req api.CreateElectionGroupRequest
 	if err := c.Bind(&req); err != nil {
-		return api.PostElectionGroups400JSONResponse(api.Error{
-			Error:   stringPtr("invalid_request"),
-			Message: stringPtr("Failed to parse request body"),
-		}).VisitPostElectionGroupsResponse(c.Response())
+		return api.PostElectionGroups400JSONResponse(apiError("invalid_request", "Failed to parse request body")).
+			VisitPostElectionGroupsResponse(c.Response())
 	}
 
 	if req.Title == "" {
-		return api.PostElectionGroups400JSONResponse(api.Error{
-			Error:   stringPtr("invalid_request"),
-			Message: stringPtr("Title is required"),
-		}).VisitPostElectionGroupsResponse(c.Response())
+		return api.PostElectionGroups400JSONResponse(apiError("invalid_request", "Title is required")).
+			VisitPostElectionGroupsResponse(c.Response())
 	}
 
 	currentUserUUID, _, err := s.GetUserFromSession(c)
@@ -69,10 +62,7 @@ func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
 		isLiveResults,
 	)
 	if err != nil {
-		return c.JSON(http.StatusInternalServerError, api.Error{
-			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to create election group"),
-		})
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create election group"))
 	}
 
 	return api.PostElectionGroups201JSONResponse(electionGroupToAPI(group)).
@@ -83,15 +73,10 @@ func (s *ServerHandler) GetElectionGroup(c echo.Context, groupUuid types.UUID) e
 	group, err := s.electionGroupService.GetGroup(uuid.UUID(groupUuid))
 	if err != nil {
 		if errors.Is(err, services.ErrElectionGroupNotFound) {
-			return api.GetElectionGroup404JSONResponse(api.Error{
-				Error:   stringPtr("not_found"),
-				Message: stringPtr("Election group not found"),
-			}).VisitGetElectionGroupResponse(c.Response())
+			return api.GetElectionGroup404JSONResponse(apiError("not_found", "Election group not found")).
+				VisitGetElectionGroupResponse(c.Response())
 		}
-		return c.JSON(http.StatusInternalServerError, api.Error{
-			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to get election group"),
-		})
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to get election group"))
 	}
 
 	return api.GetElectionGroup200JSONResponse(electionGroupToAPI(group)).
@@ -106,22 +91,15 @@ func (s *ServerHandler) DeleteElectionGroup(c echo.Context, groupUuid types.UUID
 
 	err = s.electionGroupService.DeleteGroup(uuid.UUID(groupUuid), currentUserUUID, isAdmin)
 	if err != nil {
-		if errors.Is(err, services.ErrElectionGroupNotFound) {
-			return api.DeleteElectionGroup404JSONResponse(api.Error{
-				Error:   stringPtr("not_found"),
-				Message: stringPtr("Election group not found"),
-			}).VisitDeleteElectionGroupResponse(c.Response())
+		switch {
+		case errors.Is(err, services.ErrElectionGroupNotFound):
+			return api.DeleteElectionGroup404JSONResponse(apiError("not_found", "Election group not found")).
+				VisitDeleteElectionGroupResponse(c.Response())
+		case errors.Is(err, services.ErrForbidden):
+			return api.DeleteElectionGroup403JSONResponse(apiError("forbidden", "Admin or creator access required")).
+				VisitDeleteElectionGroupResponse(c.Response())
 		}
-		if errors.Is(err, services.ErrForbidden) {
-			return api.DeleteElectionGroup403JSONResponse(api.Error{
-				Error:   stringPtr("forbidden"),
-				Message: stringPtr("Admin or creator access required"),
-			}).VisitDeleteElectionGroupResponse(c.Response())
-		}
-		return c.JSON(http.StatusInternalServerError, api.Error{
-			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to delete election group"),
-		})
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to delete election group"))
 	}
 
 	return c.NoContent(http.StatusNoContent)
@@ -130,10 +108,7 @@ func (s *ServerHandler) DeleteElectionGroup(c echo.Context, groupUuid types.UUID
 func (s *ServerHandler) PostElectionGroupOpen(c echo.Context, groupUuid types.UUID) error {
 	var req api.PostElectionGroupOpenJSONRequestBody
 	if err := c.Bind(&req); err != nil {
-		return c.JSON(http.StatusBadRequest, api.Error{
-			Error:   stringPtr("invalid_request"),
-			Message: stringPtr("Failed to parse request body"),
-		})
+		return c.JSON(http.StatusBadRequest, apiError("invalid_request", "Failed to parse request body"))
 	}
 
 	var isOpen bool
@@ -148,22 +123,15 @@ func (s *ServerHandler) PostElectionGroupOpen(c echo.Context, groupUuid types.UU
 
 	group, err := s.electionGroupService.ToggleGroupOpen(uuid.UUID(groupUuid), isOpen, currentUserUUID, isAdmin)
 	if err != nil {
-		if errors.Is(err, services.ErrElectionGroupNotFound) {
-			return api.PostElectionGroupOpen404JSONResponse(api.Error{
-				Error:   stringPtr("not_found"),
-				Message: stringPtr("Election group not found"),
-			}).VisitPostElectionGroupOpenResponse(c.Response())
+		switch {
+		case errors.Is(err, services.ErrElectionGroupNotFound):
+			return api.PostElectionGroupOpen404JSONResponse(apiError("not_found", "Election group not found")).
+				VisitPostElectionGroupOpenResponse(c.Response())
+		case errors.Is(err, services.ErrForbidden):
+			return api.PostElectionGroupOpen403JSONResponse(apiError("forbidden", "Admin or creator access required")).
+				VisitPostElectionGroupOpenResponse(c.Response())
 		}
-		if errors.Is(err, services.ErrForbidden) {
-			return api.PostElectionGroupOpen403JSONResponse(api.Error{
-				Error:   stringPtr("forbidden"),
-				Message: stringPtr("Admin or creator access required"),
-			}).VisitPostElectionGroupOpenResponse(c.Response())
-		}
-		return c.JSON(http.StatusInternalServerError, api.Error{
-			Error:   stringPtr("internal_error"),
-			Message: stringPtr("Failed to update election group status"),
-		})
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update election group status"))
 	}
 
 	return api.PostElectionGroupOpen200JSONResponse(electionGroupToAPI(group)).
