@@ -57,36 +57,46 @@ func (s *ElectionService) ListElections() ([]*models.Election, error) {
 
 func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, title, description *string, isLiveResults *bool, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
 	var election models.Election
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrElectionNotFound
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionNotFound
+			}
+			return fmt.Errorf("failed to get election: %w", err)
 		}
-		return nil, fmt.Errorf("failed to get election: %w", err)
-	}
 
-	// Check if user is admin or creator
-	if !isAdmin && election.CreatedByUUID != userUUID {
-		return nil, ErrForbidden
-	}
+		if !isAdmin && election.CreatedByUUID != userUUID {
+			return ErrForbidden
+		}
 
-	updates := make(map[string]interface{})
-	if title != nil {
-		updates["title"] = *title
-	}
-	if description != nil {
-		updates["description"] = *description
-	}
-	if isLiveResults != nil {
-		updates["is_live_results"] = *isLiveResults
-	}
+		updates := make(map[string]interface{})
+		if title != nil {
+			updates["title"] = *title
+		}
+		if description != nil {
+			updates["description"] = *description
+		}
+		if isLiveResults != nil {
+			updates["is_live_results"] = *isLiveResults
+		}
 
-	if err := s.db.Model(&election).Updates(updates).Error; err != nil {
-		return nil, fmt.Errorf("failed to update election: %w", err)
-	}
+		if len(updates) > 0 {
+			if err := tx.Model(&election).Updates(updates).Error; err != nil {
+				return fmt.Errorf("failed to update election: %w", err)
+			}
+		}
 
-	// Refresh the object
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
-		return nil, fmt.Errorf("failed to refresh election: %w", err)
+		// Reload once, inside the transaction, so the returned row matches what
+		// was stored without a second racing query.
+		if err := tx.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			return fmt.Errorf("failed to refresh election: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return &election, nil
@@ -112,7 +122,7 @@ func (s *ElectionService) DeleteElection(electionUUID uuid.UUID, userUUID uuid.U
 			return err
 		}
 
-		if err := tx.Delete(&election).Error; err != nil {
+		if err := tx.Unscoped().Delete(&election).Error; err != nil {
 			return fmt.Errorf("failed to delete election: %w", err)
 		}
 
@@ -122,22 +132,33 @@ func (s *ElectionService) DeleteElection(electionUUID uuid.UUID, userUUID uuid.U
 
 func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
 	var election models.Election
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrElectionNotFound
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		// Lock the row so two concurrent toggles cannot interleave, and so the
+		// returned object reflects the state that was actually stored.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionNotFound
+			}
+			return fmt.Errorf("failed to get election: %w", err)
 		}
-		return nil, fmt.Errorf("failed to get election: %w", err)
-	}
 
-	// Check if user is admin or creator
-	if !isAdmin && election.CreatedByUUID != userUUID {
-		return nil, ErrForbidden
-	}
+		// Defence in depth: the OpenAPI middleware already requires admin, but
+		// the service keeps the creator check for direct callers.
+		if !isAdmin && election.CreatedByUUID != userUUID {
+			return ErrForbidden
+		}
 
-	if err := s.db.Model(&election).Update("is_open", isOpen).Error; err != nil {
-		return nil, fmt.Errorf("failed to update election status: %w", err)
+		if err := tx.Model(&election).Update("is_open", isOpen).Error; err != nil {
+			return fmt.Errorf("failed to update election status: %w", err)
+		}
+		election.IsOpen = isOpen
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	election.IsOpen = isOpen
 
 	return &election, nil
 }
@@ -151,58 +172,55 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
 
-	// Get vote counts with candidate info
-	type VoteResult struct {
-		CandidacyUUID uuid.UUID `json:"candidacy_uuid"`
-		CandidateName string    `json:"candidate_name"`
-		VoteCount     int       `json:"vote_count"`
+	type voteResult struct {
+		CandidacyUUID uuid.UUID `gorm:"column:candidacy_uuid"`
+		CandidateName string    `gorm:"column:candidate_name"`
+		VoteCount     int       `gorm:"column:vote_count"`
 	}
 
-	var results []VoteResult
-	query := `
-		SELECT 
-			c.uuid as candidacy_uuid,
-			u.name as candidate_name,
-			COALESCE(vc.vote_count, 0) as vote_count
-		FROM candidacies c
-		JOIN users u ON c.user_uuid = u.uuid
-		LEFT JOIN vote_counts vc ON c.uuid = vc.candidacy_uuid
-		WHERE c.election_uuid = ?
-		ORDER BY vote_count DESC, candidate_name ASC
-	`
+	var rows []voteResult
 
-	if err := s.db.Raw(query, electionUUID).Scan(&results).Error; err != nil {
+	// The deleted_at filters are explicit because this is a raw query: without
+	// them a withdrawn candidacy (soft-deleted) would still receive a result
+	// line with zero votes.
+	err := s.db.Raw(`
+		SELECT
+			c.uuid AS candidacy_uuid,
+			u.name AS candidate_name,
+			COALESCE(vc.vote_count, 0) AS vote_count
+		FROM candidacies c
+		JOIN users u ON c.user_uuid = u.uuid AND u.deleted_at IS NULL
+		LEFT JOIN vote_counts vc ON c.uuid = vc.candidacy_uuid
+		WHERE c.election_uuid = ? AND c.deleted_at IS NULL
+		ORDER BY vote_count DESC, candidate_name ASC
+	`, electionUUID).Scan(&rows).Error
+	if err != nil {
 		return nil, fmt.Errorf("failed to get election results: %w", err)
 	}
 
-	// Calculate total votes
 	totalVotes := 0
-	for _, result := range results {
-		totalVotes += result.VoteCount
+	for _, row := range rows {
+		totalVotes += row.VoteCount
 	}
 
-	// Convert to API format
-	apiResults := make([]map[string]interface{}, len(results))
-	for i, result := range results {
+	results := make([]models.ElectionResultRow, len(rows))
+	for i, row := range rows {
 		percentage := 0.0
 		if totalVotes > 0 {
-			percentage = float64(result.VoteCount) / float64(totalVotes) * 100
+			percentage = float64(row.VoteCount) / float64(totalVotes) * 100
 		}
-
-		apiResults[i] = map[string]interface{}{
-			"candidacy_uuid": result.CandidacyUUID,
-			"candidate_name": result.CandidateName,
-			"vote_count":     result.VoteCount,
-			"percentage":     percentage,
+		results[i] = models.ElectionResultRow{
+			CandidacyUUID: row.CandidacyUUID,
+			CandidateName: row.CandidateName,
+			VoteCount:     row.VoteCount,
+			Percentage:    percentage,
 		}
 	}
 
-	electionResults := &models.ElectionResults{
+	return &models.ElectionResults{
 		ElectionUUID:  electionUUID,
 		ElectionTitle: election.Title,
 		TotalVotes:    totalVotes,
-		Results:       apiResults,
-	}
-
-	return electionResults, nil
+		Results:       results,
+	}, nil
 }

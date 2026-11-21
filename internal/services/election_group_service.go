@@ -85,31 +85,38 @@ func (s *ElectionGroupService) GetGroup(groupUUID uuid.UUID) (*models.ElectionGr
 	return &group, nil
 }
 
-func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool) (*models.ElectionGroup, error) {
-	var group models.ElectionGroup
-	if err := s.db.Where("uuid = ?", groupUUID).First(&group).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrElectionGroupNotFound
-		}
-		return nil, fmt.Errorf("failed to get election group: %w", err)
-	}
-
+func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool, userUUID uuid.UUID, isAdmin bool) (*models.ElectionGroup, error) {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
+		var group models.ElectionGroup
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", groupUUID).First(&group).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionGroupNotFound
+			}
+			return fmt.Errorf("failed to get election group: %w", err)
+		}
+
+		// Defence in depth: the OpenAPI middleware requires admin, but direct
+		// service callers must honour the same rule as election toggles.
+		if !isAdmin && group.CreatedByUUID != userUUID {
+			return ErrForbidden
+		}
+
 		if err := tx.Model(&models.Election{}).
 			Where("group_uuid = ?", groupUUID).
 			Update("is_open", isOpen).Error; err != nil {
-			return err
+			return fmt.Errorf("failed to update election group status: %w", err)
 		}
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to update election group status: %w", err)
+		return nil, err
 	}
 
 	return s.GetGroup(groupUUID)
 }
 
-func (s *ElectionGroupService) DeleteGroup(groupUUID uuid.UUID) error {
+func (s *ElectionGroupService) DeleteGroup(groupUUID uuid.UUID, userUUID uuid.UUID, isAdmin bool) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var group models.ElectionGroup
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -118,6 +125,10 @@ func (s *ElectionGroupService) DeleteGroup(groupUUID uuid.UUID) error {
 				return ErrElectionGroupNotFound
 			}
 			return fmt.Errorf("failed to get election group: %w", err)
+		}
+
+		if !isAdmin && group.CreatedByUUID != userUUID {
+			return ErrForbidden
 		}
 
 		var elections []models.Election
@@ -139,12 +150,13 @@ func (s *ElectionGroupService) DeleteGroup(groupUUID uuid.UUID) error {
 			if err := deleteElectionData(tx, election.UUID); err != nil {
 				return err
 			}
-			if err := tx.Delete(&election).Error; err != nil {
+			if err := tx.Unscoped().Delete(&election).Error; err != nil {
 				return fmt.Errorf("failed to delete election: %w", err)
 			}
 		}
 
-		if err := tx.Delete(&group).Error; err != nil {
+		// A group deletion is a purge: keep no soft-deleted row behind.
+		if err := tx.Unscoped().Delete(&group).Error; err != nil {
 			return fmt.Errorf("failed to delete election group: %w", err)
 		}
 

@@ -99,12 +99,23 @@ func (s *ServerHandler) GetElectionGroup(c echo.Context, groupUuid types.UUID) e
 }
 
 func (s *ServerHandler) DeleteElectionGroup(c echo.Context, groupUuid types.UUID) error {
-	err := s.electionGroupService.DeleteGroup(uuid.UUID(groupUuid))
+	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
+
+	err = s.electionGroupService.DeleteGroup(uuid.UUID(groupUuid), currentUserUUID, isAdmin)
 	if err != nil {
 		if errors.Is(err, services.ErrElectionGroupNotFound) {
 			return api.DeleteElectionGroup404JSONResponse(api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election group not found"),
+			}).VisitDeleteElectionGroupResponse(c.Response())
+		}
+		if errors.Is(err, services.ErrForbidden) {
+			return api.DeleteElectionGroup403JSONResponse(api.Error{
+				Error:   stringPtr("forbidden"),
+				Message: stringPtr("Admin or creator access required"),
 			}).VisitDeleteElectionGroupResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, api.Error{
@@ -130,12 +141,23 @@ func (s *ServerHandler) PostElectionGroupOpen(c echo.Context, groupUuid types.UU
 		isOpen = *req.IsOpen
 	}
 
-	group, err := s.electionGroupService.ToggleGroupOpen(uuid.UUID(groupUuid), isOpen)
+	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
+
+	group, err := s.electionGroupService.ToggleGroupOpen(uuid.UUID(groupUuid), isOpen, currentUserUUID, isAdmin)
 	if err != nil {
 		if errors.Is(err, services.ErrElectionGroupNotFound) {
 			return api.PostElectionGroupOpen404JSONResponse(api.Error{
 				Error:   stringPtr("not_found"),
 				Message: stringPtr("Election group not found"),
+			}).VisitPostElectionGroupOpenResponse(c.Response())
+		}
+		if errors.Is(err, services.ErrForbidden) {
+			return api.PostElectionGroupOpen403JSONResponse(api.Error{
+				Error:   stringPtr("forbidden"),
+				Message: stringPtr("Admin or creator access required"),
 			}).VisitPostElectionGroupOpenResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, api.Error{

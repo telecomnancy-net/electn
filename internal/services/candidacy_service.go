@@ -56,6 +56,11 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 			Message:      message,
 		}
 		if err := tx.Create(candidacy).Error; err != nil {
+			// The partial unique index is the last line of defence against two
+			// concurrent submissions that both passed the existence check.
+			if errors.Is(err, gorm.ErrDuplicatedKey) {
+				return ErrCandidacyExists
+			}
 			return fmt.Errorf("failed to create candidacy: %w", err)
 		}
 
@@ -100,22 +105,22 @@ type CandidacyWithUser struct {
 
 func (s *CandidacyService) GetCandidaciesWithUserByElection(electionUUID uuid.UUID) ([]*CandidacyWithUser, error) {
 	var results []*CandidacyWithUser
-	query := `
-		SELECT 
-			c.uuid,
-			c.user_uuid,
-			c.election_uuid,
-			u.name as user_name,
-			c.message,
-			c.created_at,
-			c.updated_at
-		FROM candidacies c
-		JOIN users u ON c.user_uuid = u.uuid
-		WHERE c.election_uuid = ?
-		ORDER BY u.name ASC
-	`
 
-	if err := s.db.Raw(query, electionUUID).Scan(&results).Error; err != nil {
+	// Use GORM's model scope so it automatically adds candidacies.deleted_at
+	// IS NULL; a raw query silently reintroduced withdrawn candidacies.
+	err := s.db.Model(&models.Candidacy{}).
+		Select(`candidacies.uuid,
+			candidacies.user_uuid,
+			candidacies.election_uuid,
+			users.name AS user_name,
+			candidacies.message,
+			candidacies.created_at,
+			candidacies.updated_at`).
+		Joins("JOIN users ON users.uuid = candidacies.user_uuid AND users.deleted_at IS NULL").
+		Where("candidacies.election_uuid = ?", electionUUID).
+		Order("users.name ASC").
+		Scan(&results).Error
+	if err != nil {
 		return nil, fmt.Errorf("failed to get candidacies with user info: %w", err)
 	}
 	return results, nil
@@ -165,7 +170,9 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 			return fmt.Errorf("failed to delete vote counts: %w", err)
 		}
 
-		if err := tx.Delete(&candidacy).Error; err != nil {
+		// Withdrawal is a real deletion: keeping a soft-deleted row would make
+		// the candidacy reappear in any query that forgets the deleted_at filter.
+		if err := tx.Unscoped().Delete(&candidacy).Error; err != nil {
 			return fmt.Errorf("failed to delete candidacy: %w", err)
 		}
 

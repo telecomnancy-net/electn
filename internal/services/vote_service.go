@@ -19,35 +19,6 @@ func NewVoteService(db *gorm.DB) *VoteService {
 	return &VoteService{db: db}
 }
 
-func generateUserHash(userUUID, electionUUID uuid.UUID) string {
-	// Hash function no longer needed - using direct UUID tracking
-	return ""
-}
-
-func (s *VoteService) CanVote(electionUUID, userUUID uuid.UUID) error {
-	var election models.Election
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrElectionNotFound
-		}
-		return fmt.Errorf("failed to get election: %w", err)
-	}
-
-	if !election.IsOpen {
-		return ErrElectionClosed
-	}
-
-	hasVoted, err := s.voteTrackingExists(electionUUID, userUUID)
-	if err != nil {
-		return err
-	}
-	if hasVoted {
-		return ErrAlreadyVoted
-	}
-
-	return nil
-}
-
 func (s *VoteService) HasVoted(electionUUID, userUUID uuid.UUID) (bool, error) {
 	return s.voteTrackingExists(electionUUID, userUUID)
 }
@@ -145,12 +116,4 @@ func (s *VoteService) GetVoteCount(electionUUID, candidacyUUID uuid.UUID) (int, 
 		return 0, fmt.Errorf("failed to get vote count: %w", err)
 	}
 	return voteCount.VoteCount, nil
-}
-
-func (s *VoteService) GetAllVoteCounts(electionUUID uuid.UUID) ([]*models.VoteCount, error) {
-	var voteCounts []*models.VoteCount
-	if err := s.db.Where("election_uuid = ?", electionUUID).Find(&voteCounts).Error; err != nil {
-		return nil, fmt.Errorf("failed to get vote counts: %w", err)
-	}
-	return voteCounts, nil
 }

@@ -77,11 +77,35 @@ func TestWithdrawCandidacyRemovesVoteCount(t *testing.T) {
 		t.Fatalf("withdraw candidacy: %v", err)
 	}
 
-	if count := assertRowCount(t, db, &models.Candidacy{}, "uuid = ?", candidacy.UUID); count != 0 {
-		t.Fatalf("expected candidacy to be gone, got %d", count)
+	if count := assertRawRowCount(t, db, &models.Candidacy{}, "uuid = ?", candidacy.UUID); count != 0 {
+		t.Fatalf("expected candidacy row to be physically deleted, got %d", count)
 	}
-	if count := assertRowCount(t, db, &models.VoteCount{}, "candidacy_uuid = ?", candidacy.UUID); count != 0 {
+	if count := assertRawRowCount(t, db, &models.VoteCount{}, "candidacy_uuid = ?", candidacy.UUID); count != 0 {
 		t.Fatalf("expected vote count to be deleted, got %d", count)
+	}
+}
+
+func TestWithdrawnCandidacyIsNotListed(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+	if err := candidacies.WithdrawCandidacy(candidacy.UUID, owner.UUID); err != nil {
+		t.Fatalf("withdraw candidacy: %v", err)
+	}
+
+	listed, err := candidacies.GetCandidaciesWithUserByElection(election.UUID)
+	if err != nil {
+		t.Fatalf("list candidacies: %v", err)
+	}
+	if len(listed) != 0 {
+		t.Fatalf("expected withdrawn candidacy to be hidden, got %d row(s)", len(listed))
 	}
 }
 

@@ -79,8 +79,8 @@ type Election struct {
 
 type Candidacy struct {
 	UUID         uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
-	UserUUID     uuid.UUID      `gorm:"type:uuid;not null" json:"user_uuid"`
-	ElectionUUID uuid.UUID      `gorm:"type:uuid;not null" json:"election_uuid"`
+	UserUUID     uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"user_uuid"`
+	ElectionUUID uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"election_uuid"`
 	Message      string         `gorm:"type:text" json:"message"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
@@ -90,18 +90,6 @@ type Candidacy struct {
 	User       User        `gorm:"foreignKey:UserUUID" json:"-"`
 	Election   Election    `gorm:"foreignKey:ElectionUUID" json:"-"`
 	VoteCounts []VoteCount `gorm:"foreignKey:CandidacyUUID" json:"-"`
-}
-
-type Vote struct {
-	UUID         uuid.UUID `gorm:"type:uuid;primaryKey" json:"uuid"`
-	ElectionUUID uuid.UUID `gorm:"type:uuid;not null" json:"election_uuid"`
-	UserUUID     uuid.UUID `gorm:"type:uuid;not null" json:"user_uuid"`
-	UserHash     string    `gorm:"uniqueIndex;not null" json:"-"` // Hash for anonymous tracking
-	CreatedAt    time.Time `json:"created_at"`
-
-	// Relations
-	Election Election `gorm:"foreignKey:ElectionUUID" json:"-"`
-	User     User     `gorm:"foreignKey:UserUUID" json:"-"`
 }
 
 type UserVoteTracking struct {
@@ -162,18 +150,6 @@ func (c *Candidacy) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
-// BeforeCreate hook to generate UUID for Vote
-func (v *Vote) BeforeCreate(tx *gorm.DB) error {
-	if v.UUID == uuid.Nil {
-		v.UUID = uuid.New()
-	}
-	// Generate a hash based on user_uuid + election_uuid + secret salt
-	// This ensures one vote per user per election while maintaining anonymity
-	hashInput := v.UserUUID.String() + v.ElectionUUID.String() + "vote_salt_secret"
-	v.UserHash = hashInput // In production, use proper cryptographic hash
-	return nil
-}
-
 // BeforeCreate hook to generate UUID for UserVoteTracking
 func (uvt *UserVoteTracking) BeforeCreate(tx *gorm.DB) error {
 	if uvt.UUID == uuid.Nil {
@@ -205,10 +181,6 @@ func (ElectionGroup) TableName() string {
 
 func (Candidacy) TableName() string {
 	return "candidacies"
-}
-
-func (Vote) TableName() string {
-	return "votes"
 }
 
 func (UserVoteTracking) TableName() string {

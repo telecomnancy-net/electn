@@ -25,17 +25,17 @@ func TestDeleteElectionRemovesDependents(t *testing.T) {
 		t.Fatalf("delete election: %v", err)
 	}
 
-	if count := assertRowCount(t, db, &models.Election{}, "uuid = ?", election.UUID); count != 0 {
-		t.Fatalf("expected election to be deleted, got %d", count)
+	if count := assertRawRowCount(t, db, &models.Election{}, "uuid = ?", election.UUID); count != 0 {
+		t.Fatalf("expected election row to be physically deleted, got %d", count)
 	}
-	if count := assertRowCount(t, db, &models.Candidacy{}, "election_uuid = ?", election.UUID); count != 0 {
-		t.Fatalf("expected candidacies to be deleted, got %d", count)
+	if count := assertRawRowCount(t, db, &models.Candidacy{}, "election_uuid = ?", election.UUID); count != 0 {
+		t.Fatalf("expected candidacies to be physically deleted, got %d", count)
 	}
-	if count := assertRowCount(t, db, &models.VoteCount{}, "election_uuid = ?", election.UUID); count != 0 {
+	if count := assertRawRowCount(t, db, &models.VoteCount{}, "election_uuid = ?", election.UUID); count != 0 {
 		t.Fatalf("expected vote counts to be deleted, got %d", count)
 	}
-	if count := assertRowCount(t, db, &models.UserVoteTracking{}, "election_uuid = ?", election.UUID); count != 0 {
-		t.Fatalf("expected vote trackings to be deleted, got %d", count)
+	if count := assertRawRowCount(t, db, &models.UserVoteTracking{}, "election_uuid = ?", election.UUID); count != 0 {
+		t.Fatalf("expected vote trackings to be physically deleted, got %d", count)
 	}
 }
 

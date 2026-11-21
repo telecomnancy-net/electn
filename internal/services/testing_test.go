@@ -85,6 +85,18 @@ func assertRowCount(t *testing.T, db *gorm.DB, model interface{}, query string, 
 	return count
 }
 
+// assertRawRowCount counts rows without GORM's soft-delete filter. Deletion
+// tests must use it: db.Model(...).Count would report 0 for a row that is only
+// soft-deleted, hiding a data-retention bug.
+func assertRawRowCount(t *testing.T, db *gorm.DB, model interface{}, query string, args ...interface{}) int64 {
+	t.Helper()
+	var count int64
+	if err := db.Unscoped().Model(model).Where(query, args...).Count(&count).Error; err != nil {
+		t.Fatalf("raw count %T: %v", model, err)
+	}
+	return count
+}
+
 func createUser(t *testing.T, db *gorm.DB) *models.User {
 	t.Helper()
 	user := &models.User{

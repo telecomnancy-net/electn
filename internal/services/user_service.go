@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type UserService struct {
@@ -55,35 +56,27 @@ func (s *UserService) GetUserByEmail(email string) (*models.User, error) {
 }
 
 func (s *UserService) CreateOrUpdateUser(email, name string) (*models.User, error) {
-	var user models.User
-	if err := s.db.Where("email = ?", email).First(&user).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			// Create new user
-			newUser := &models.User{
-				Email: email,
-				Name:  name,
-			}
-			if err := s.db.Create(newUser).Error; err != nil {
-				return nil, fmt.Errorf("failed to create user: %w", err)
-			}
-			return newUser, nil
-		}
-		return nil, fmt.Errorf("failed to get user: %w", err)
+	// A single upsert removes the race where two concurrent OAuth callbacks
+	// both miss the SELECT and try to insert the same email.
+	user := &models.User{
+		Email: email,
+		Name:  name,
+	}
+	err := s.db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "email"}},
+		DoUpdates: clause.AssignmentColumns([]string{"name", "updated_at"}),
+	}).Create(user).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to upsert user: %w", err)
 	}
 
-	// Update existing user
-	if err := s.db.Model(&user).Where("uuid = ?", user.UUID).Updates(map[string]interface{}{
-		"name": name,
-	}).Error; err != nil {
-		return nil, fmt.Errorf("failed to update user: %w", err)
+	// Reload so callers get the persisted role and timestamps, not the values
+	// from the attempted insert (an existing admin must stay admin).
+	if err := s.db.Where("email = ?", email).First(user).Error; err != nil {
+		return nil, fmt.Errorf("failed to reload user: %w", err)
 	}
 
-	// Refresh the object
-	if err := s.db.Where("email = ?", email).First(&user).Error; err != nil {
-		return nil, fmt.Errorf("failed to refresh user: %w", err)
-	}
-
-	return &user, nil
+	return user, nil
 }
 
 func (s *UserService) MakeUserAdmin(userUUID uuid.UUID) error {
