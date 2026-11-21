@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,7 +31,10 @@ type Server struct {
 	handlers *handlers.ServerHandler
 }
 
-// NewServer creates a new server instance
+// NewServer creates a new server instance.
+//
+// It returns an error instead of terminating the process: a library must let its
+// caller decide how to report a configuration problem.
 func NewServer(
 	electionService *services.ElectionService,
 	electionGroupService *services.ElectionGroupService,
@@ -39,7 +43,7 @@ func NewServer(
 	candidacyService *services.CandidacyService,
 	cfg *config.Config,
 	db *gorm.DB,
-) *Server {
+) (*Server, error) {
 	e := echo.New()
 
 	// Initialize handlers
@@ -53,8 +57,34 @@ func NewServer(
 		db,
 	)
 
+	// The BFF forwards the real client address in X-Forwarded-For. Only trust
+	// that header when the deployment explicitly says the backend sits behind a
+	// trusted proxy, otherwise a direct client could spoof its IP.
+	if cfg.TrustProxy {
+		e.IPExtractor = echo.ExtractIPFromXFFHeader()
+	}
+
 	// Middleware
-	e.Use(middleware.RequestLogger())
+	e.Use(middleware.RequestID())
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogRequestID: true,
+		LogRemoteIP:  true,
+		LogMethod:    true,
+		LogRoutePath: true, // route path only: never the query string (?code=...)
+		LogStatus:    true,
+		LogLatency:   true,
+		LogError:     true,
+		LogValuesFunc: func(c echo.Context, v middleware.RequestLoggerValues) error {
+			if v.Error != nil {
+				log.Printf("%s %s %s %s -> %d (%s) error=%v",
+					v.RequestID, v.RemoteIP, v.Method, v.RoutePath, v.Status, v.Latency, v.Error)
+			} else {
+				log.Printf("%s %s %s %s -> %d (%s)",
+					v.RequestID, v.RemoteIP, v.Method, v.RoutePath, v.Status, v.Latency)
+			}
+			return nil
+		},
+	}))
 	e.Use(middleware.Recover())
 
 	// Transport hardening: limit request bodies, send defensive headers and
@@ -68,17 +98,35 @@ func NewServer(
 
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins:     cfg.AllowedOrigins,
-		AllowCredentials: true, // ✅ CRITICAL - allows cookies for auth
+		AllowCredentials: true, // allows cookies for auth
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Content-Type", "Authorization", "Cookie"}, // Explicit headers
-		MaxAge:           86400,                                               // 24 hours
+		AllowHeaders:     []string{"Content-Type", "Authorization", "Cookie"},
+		MaxAge:           86400, // 24 hours
 	}))
 
+	// Global throttle. The identifier is the client IP resolved above; when the
+	// BFF forwards X-Forwarded-For and TRUST_PROXY=true, each browser gets its
+	// own bucket instead of sharing the frontend server's bucket.
 	e.Use(middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
 		Store: middleware.NewRateLimiterMemoryStoreWithConfig(
 			middleware.RateLimiterMemoryStoreConfig{
-				Rate:      rate.Limit(50), // requests per second per IP
-				Burst:     100,
+				Rate:      rate.Limit(100),
+				Burst:     200,
+				ExpiresIn: 3 * time.Minute,
+			},
+		),
+	}))
+
+	// Authentication endpoints are brute-force and enumeration targets: keep a
+	// stricter bucket, still keyed by client IP.
+	e.Use(middleware.RateLimiterWithConfig(middleware.RateLimiterConfig{
+		Skipper: func(c echo.Context) bool {
+			return !strings.HasPrefix(c.Path(), "/auth/")
+		},
+		Store: middleware.NewRateLimiterMemoryStoreWithConfig(
+			middleware.RateLimiterMemoryStoreConfig{
+				Rate:      rate.Limit(10),
+				Burst:     20,
 				ExpiresIn: 3 * time.Minute,
 			},
 		),
@@ -88,7 +136,7 @@ func NewServer(
 	// This integrates with oapi-codegen to handle authentication during request validation
 	authValidationMiddleware, err := auth.CreateAuthMiddleware(serverHandler.GetSessionStore(), userService)
 	if err != nil {
-		log.Fatalf("Failed to create auth validation middleware: %v", err)
+		return nil, fmt.Errorf("create auth validation middleware: %w", err)
 	}
 	e.Use(authValidationMiddleware...)
 
@@ -96,7 +144,7 @@ func NewServer(
 		config:   cfg,
 		echo:     e,
 		handlers: serverHandler,
-	}
+	}, nil
 }
 
 // Start starts the HTTP server and waits for a termination signal so in-flight

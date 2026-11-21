@@ -33,7 +33,7 @@ func NewServer(
 	cfg *config.Config,
 	db *gorm.DB,
 ) *ServerHandler {
-	sessionStore := auth.NewSessionStore(cfg.SessionSecret, cfg.Mode)
+	sessionStore := auth.NewSessionStore(cfg.SessionSecret, cfg.Mode, cfg.SessionMaxAge)
 
 	return &ServerHandler{
 		electionService:      electionService,

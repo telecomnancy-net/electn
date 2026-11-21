@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"elect-tn-backend/internal/api"
+	"elect-tn-backend/internal/auth"
+	"elect-tn-backend/internal/models"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -87,7 +90,7 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 		if params.ErrorDescription != nil {
 			errorMsg = fmt.Sprintf("%s: %s", errorMsg, *params.ErrorDescription)
 		}
-		fmt.Printf("OAuth error: %s - %s\n", *params.Error, errorMsg)
+		log.Printf("oauth callback error: %s - %s", *params.Error, errorMsg)
 		return api.GetAuthCallback400JSONResponse(api.Error{
 			Error:   params.Error,
 			Message: &errorMsg,
@@ -127,18 +130,23 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 		}).VisitGetAuthCallbackResponse(c.Response())
 	}
 
-	// Check state expiration (5 minutes)
-	if time.Now().Unix()-storedTimestamp > 300 {
+	// Check state expiration (default 5 minutes, configurable).
+	if time.Since(time.Unix(storedTimestamp, 0)) > s.config.OAuthStateExpiry {
 		return api.GetAuthCallback400JSONResponse(api.Error{
 			Error:   stringPtr("expired_state"),
 			Message: stringPtr("OAuth state has expired"),
 		}).VisitGetAuthCallbackResponse(c.Response())
 	}
 
+	// Bound the outbound calls by the incoming request and a timeout: a slow
+	// Google endpoint or a cancelled request must not keep a goroutine alive.
+	ctx, cancel := context.WithTimeout(c.Request().Context(), 15*time.Second)
+	defer cancel()
+
 	// Exchange authorization code for tokens
-	token, err := s.config.OAuthConfig.Exchange(context.Background(), params.Code)
+	token, err := s.config.OAuthConfig.Exchange(ctx, params.Code)
 	if err != nil {
-		fmt.Printf("Failed to exchange code for token: %v\n", err)
+		log.Printf("failed to exchange OAuth code: %v", err)
 		return api.GetAuthCallback500JSONResponse(api.Error{
 			Error:   stringPtr("token_exchange_failed"),
 			Message: stringPtr("Failed to exchange authorization code for tokens"),
@@ -146,10 +154,10 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 	}
 
 	// Get user info from Google API
-	client := s.config.OAuthConfig.Client(context.Background(), token)
+	client := s.config.OAuthConfig.Client(ctx, token)
 	userInfoResp, err := client.Get("https://www.googleapis.com/oauth2/v2/userinfo")
 	if err != nil {
-		fmt.Printf("Failed to get user info: %v\n", err)
+		log.Printf("failed to get OAuth user info: %v", err)
 		return api.GetAuthCallback500JSONResponse(api.Error{
 			Error:   stringPtr("user_info_failed"),
 			Message: stringPtr("Failed to retrieve user information from Google"),
@@ -158,7 +166,7 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 	defer userInfoResp.Body.Close()
 
 	if userInfoResp.StatusCode != http.StatusOK {
-		fmt.Printf("User info API returned status: %d\n", userInfoResp.StatusCode)
+		log.Printf("OAuth user info returned status %d", userInfoResp.StatusCode)
 		return api.GetAuthCallback500JSONResponse(api.Error{
 			Error:   stringPtr("user_info_error"),
 			Message: stringPtr("User info API returned an error"),
@@ -168,7 +176,7 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 	// Parse user info
 	var googleUser GoogleUserInfo
 	if err := json.NewDecoder(userInfoResp.Body).Decode(&googleUser); err != nil {
-		fmt.Printf("Failed to parse user info: %v\n", err)
+		log.Printf("failed to parse OAuth user info: %v", err)
 		return api.GetAuthCallback500JSONResponse(api.Error{
 			Error:   stringPtr("parse_error"),
 			Message: stringPtr("Failed to parse user information"),
@@ -186,7 +194,7 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 	// Create or update user in database
 	user, err := s.userService.CreateOrUpdateUser(googleUser.Email, googleUser.Name)
 	if err != nil {
-		fmt.Printf("Failed to create/update user: %v\n", err)
+		log.Printf("failed to create/update user: %v", err)
 		return api.GetAuthCallback500JSONResponse(api.Error{
 			Error:   stringPtr("user_creation_failed"),
 			Message: stringPtr("Failed to create or update user"),
@@ -195,7 +203,7 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 
 	// Set user session
 	if err := s.sessionStore.SetUser(c, user.UUID.String(), user.Email, user.Name, user.IsAdmin); err != nil {
-		fmt.Printf("Failed to create session: %v\n", err)
+		log.Printf("failed to create session: %v", err)
 		return api.GetAuthCallback500JSONResponse(api.Error{
 			Error:   stringPtr("session_creation_failed"),
 			Message: stringPtr("Failed to create user session"),
@@ -215,46 +223,55 @@ func (s *ServerHandler) GetAuthLogout(c echo.Context) error {
 }
 
 func (s *ServerHandler) GetAuthMe(c echo.Context) error {
-	// Get user info from session (authentication already validated by oapi-codegen middleware)
-	userIDStr, email, name, isAdmin, loggedIn := s.sessionStore.GetUser(c)
-	if !loggedIn {
-		return api.GetAuthMe401JSONResponse(api.Error{
-			Error:   stringPtr("unauthorized"),
-			Message: stringPtr("Authentication required"),
-		}).VisitGetAuthMeResponse(c.Response())
-	}
-
-	userUUID, err := uuid.Parse(userIDStr)
-	if err != nil {
-		return api.GetAuthMe401JSONResponse(api.Error{
-			Error:   stringPtr("unauthorized"),
-			Message: stringPtr("Invalid or expired session"),
-		}).VisitGetAuthMeResponse(c.Response())
-	}
-
-	// Get user from database to get complete info
-	if s.userService != nil {
-		user, err := s.userService.GetUserByUUID(userUUID)
-		if err == nil {
-			// Update session info if database has different values
-			email = user.Email
-			name = user.Name
-			isAdmin = user.IsAdmin
+	// The authenticator already loaded the user from the database for this
+	// request. Reuse it instead of issuing a second query and re-deriving dates.
+	var user *models.User
+	if value := c.Get(auth.UserContextKey); value != nil {
+		if current, ok := value.(*models.User); ok {
+			user = current
 		}
 	}
 
-	// Convert to API response
-	uuidVal := types.UUID(userUUID)
-	emailVal := types.Email(email)
-	namePtr := stringPtr(name)
-	now := time.Now()
+	if user == nil {
+		// Defensive fallback for callers that did not go through the generated
+		// middleware. It fails closed: no user means no identity.
+		userIDStr, _, _, _, loggedIn := s.sessionStore.GetUser(c)
+		if !loggedIn {
+			return api.GetAuthMe401JSONResponse(api.Error{
+				Error:   stringPtr("unauthorized"),
+				Message: stringPtr("Authentication required"),
+			}).VisitGetAuthMeResponse(c.Response())
+		}
+		userUUID, err := uuid.Parse(userIDStr)
+		if err != nil {
+			return api.GetAuthMe401JSONResponse(api.Error{
+				Error:   stringPtr("unauthorized"),
+				Message: stringPtr("Invalid or expired session"),
+			}).VisitGetAuthMeResponse(c.Response())
+		}
+		loaded, err := s.userService.GetUserByUUID(userUUID)
+		if err != nil {
+			return api.GetAuthMe401JSONResponse(api.Error{
+				Error:   stringPtr("unauthorized"),
+				Message: stringPtr("Invalid or expired session"),
+			}).VisitGetAuthMeResponse(c.Response())
+		}
+		user = loaded
+	}
+
+	uuidVal := types.UUID(user.UUID)
+	emailVal := types.Email(user.Email)
+	namePtr := user.Name
+	isAdmin := user.IsAdmin
+	createdAt := user.CreatedAt
+	updatedAt := user.UpdatedAt
 
 	return api.GetAuthMe200JSONResponse(api.User{
 		Uuid:      &uuidVal,
 		Email:     &emailVal,
-		Name:      namePtr,
+		Name:      &namePtr,
 		IsAdmin:   &isAdmin,
-		CreatedAt: &now,
-		UpdatedAt: &now,
+		CreatedAt: &createdAt,
+		UpdatedAt: &updatedAt,
 	}).VisitGetAuthMeResponse(c.Response())
 }

@@ -44,7 +44,7 @@ func main() {
 	candidacyService := services.NewCandidacyService(db)
 
 	// Create server instance
-	srv := app.NewServer(
+	srv, err := app.NewServer(
 		electionService,
 		electionGroupService,
 		userService,
@@ -53,6 +53,9 @@ func main() {
 		cfg,
 		db,
 	)
+	if err != nil {
+		log.Fatalf("Failed to create server: %v", err)
+	}
 
 	// Start server
 	if err := srv.Start(); err != nil {

@@ -24,8 +24,15 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# Environment files: keep examples, ignore real secrets (including .env.back).
 .env
+.env.*
+!.env.example
+
+# Local database data must never be committed or sent to the Docker build.
+postgres_data/
+*.sqlite
+*.db
 
 # Editor/IDE
 # .idea/

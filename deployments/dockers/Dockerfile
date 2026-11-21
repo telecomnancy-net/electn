@@ -1,4 +1,4 @@
-# Use Go 1.24.6 as base
+# syntax=docker/dockerfile:1
 FROM golang:1.24.6-alpine AS builder
 
 # Install dependencies
@@ -13,24 +13,25 @@ COPY go.mod go.sum ./
 # Download dependencies
 RUN go mod download
 
-# Copy source code
+# Copy source code (.dockerignore keeps secrets and postgres_data out)
 COPY . .
 
 # Build the application
-RUN CGO_ENABLED=0 go build -a -installsuffix cgo -o server ./cmd/server
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o server ./cmd/server
 
-# Final stage
-FROM alpine:latest
+# Final stage: pinned base, non-root user, no shell tooling needed at runtime.
+FROM alpine:3.22
 
-RUN apk --no-cache add ca-certificates
+RUN apk --no-cache add ca-certificates \
+    && addgroup -S app \
+    && adduser -S -G app app
 
-WORKDIR /root/
+WORKDIR /app
 
-# Copy the binary from builder stage
-COPY --from=builder /app/server .
+COPY --from=builder /app/server ./server
 
-# Expose port
+USER app
+
 EXPOSE 8080
 
-# Run the binary
 CMD ["./server"]

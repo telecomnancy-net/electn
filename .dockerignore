@@ -1,0 +1,12 @@
+# Never send local secrets, database data, or build artifacts to the daemon.
+.env
+.env.*
+!.env.example
+postgres_data/
+.git/
+.gitignore
+*.test
+*.out
+coverage.*
+server
+tmp/

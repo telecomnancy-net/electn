@@ -8,8 +8,10 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
-// sessionMaxAge is how long a login lasts before the browser drops the cookie.
-const sessionMaxAge = 86400 * 7 // 7 days
+// defaultSessionMaxAge is used when the caller does not provide an explicit
+// duration. Applications should pass a shorter value: sessions are stateless,
+// so a stolen cookie cannot be revoked before it expires.
+const defaultSessionMaxAge = 86400 * 7 // 7 days
 
 const (
 	SessionName = "election-session"
@@ -24,8 +26,13 @@ type SessionStore struct {
 	store sessions.Store
 }
 
-// NewSessionStore creates a new session store
-func NewSessionStore(sessionSecret string, appMode string) *SessionStore {
+// NewSessionStore creates a new session store. maxAge is optional and
+// expressed in seconds; when omitted, a conservative 7-day default is used.
+func NewSessionStore(sessionSecret string, appMode string, maxAge ...int) *SessionStore {
+	sessionMaxAge := defaultSessionMaxAge
+	if len(maxAge) > 0 && maxAge[0] > 0 {
+		sessionMaxAge = maxAge[0]
+	}
 	// gorilla/sessions signs cookies with the first key and encrypts them when
 	// a second key is provided. Both keys are derived from SESSION_SECRET with
 	// domain separation, so the session payload (email, name) is not readable
