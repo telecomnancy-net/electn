@@ -1,0 +1,213 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import Alert from '$lib/components/Alert.svelte';
+	import StatusBadge from '$lib/components/StatusBadge.svelte';
+	import { formatDate, myCandidacy } from '$lib/domain';
+
+	let { data, form } = $props();
+
+	const user = $derived(page.data.user ?? null);
+	const userCandidacy = $derived(myCandidacy(data.candidacies, user));
+	const successMessage = $derived(
+		page.url.searchParams.has('voted')
+			? 'Votre vote a bien été enregistré.'
+			: page.url.searchParams.has('candidacy')
+				? 'Votre candidature a bien été déposée.'
+				: ''
+	);
+	const errorMessage = $derived(
+		form && 'message' in form && form.action ? (form.message as string) : ''
+	);
+	const candidacyMessage = $derived(
+		form && 'candidacyMessage' in form ? String(form.candidacyMessage ?? '') : ''
+	);
+	const canSeeResults = $derived(data.election.isLiveResults || user?.isAdmin === true);
+</script>
+
+<svelte:head>
+	<title>{data.election.title} — ElectTN</title>
+</svelte:head>
+
+{#if data.group}
+	<div class="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted">
+		<a href="/elections" class="transition-colors hover:text-ink">Élections</a>
+		<span aria-hidden="true">/</span>
+		<a href={`/groups/${data.group.uuid}`} class="transition-colors hover:text-ink">
+			{data.group.title}
+		</a>
+	</div>
+{:else}
+	<a
+		href="/elections"
+		class="mb-4 inline-block text-sm text-muted transition-colors hover:text-ink"
+	>
+		← Élections
+	</a>
+{/if}
+
+<header class="border-b border-line pb-5">
+	<div class="mb-3 flex flex-wrap items-center gap-2">
+		<StatusBadge election={data.election} />
+	</div>
+	<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{data.election.title}</h1>
+	{#if data.election.description}
+		<p class="mt-3 max-w-3xl text-sm whitespace-pre-line text-muted">
+			{data.election.description}
+		</p>
+	{/if}
+	<p class="mt-3 text-xs text-muted">Créée le {formatDate(data.election.createdAt)}</p>
+</header>
+
+{#if successMessage}
+	<div class="mt-4">
+		<Alert tone="success" message={successMessage} />
+	</div>
+{/if}
+{#if errorMessage}
+	<div class="mt-4">
+		<Alert tone="error" message={errorMessage} />
+	</div>
+{/if}
+
+<div class="mt-6 grid gap-8 lg:grid-cols-[1fr_320px]">
+	<section>
+		<div class="mb-3 flex items-baseline justify-between gap-3">
+			<h2 class="label">
+				Candidat{data.candidacies.length > 1 ? 's' : ''} ({data.candidacies.length})
+			</h2>
+			{#if canSeeResults}
+				<a href={`/elections/${data.election.uuid}/results`} class="link text-sm font-medium">
+					Résultats
+				</a>
+			{/if}
+		</div>
+
+		{#if data.candidacies.length === 0}
+			<p class="card px-4 py-8 text-center text-sm text-muted">Aucune candidature déposée.</p>
+		{:else}
+			<ul class="divide-y divide-line border border-line bg-surface">
+				{#each data.candidacies as candidacy (candidacy.uuid)}
+					<li class="flex items-start justify-between gap-3 px-4 py-3">
+						<div class="flex items-start gap-3">
+							<span
+								class="flex h-8 w-8 shrink-0 items-center justify-center border border-line text-xs font-semibold text-muted"
+							>
+								{(candidacy.userName || '?').slice(0, 1).toUpperCase()}
+							</span>
+							<div class="min-w-0">
+								<p class="text-sm font-medium">{candidacy.userName || 'Candidat'}</p>
+								{#if candidacy.message}
+									<p class="mt-1 text-sm whitespace-pre-line text-muted">
+										{candidacy.message}
+									</p>
+								{/if}
+							</div>
+						</div>
+						{#if userCandidacy?.uuid === candidacy.uuid}
+							<span class="label shrink-0 text-accent-600 dark:text-accent-300">Vous</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+
+	<aside>
+		<div class="card p-5">
+			{#if data.election.isOpen}
+				<h2 class="mb-3 text-base font-semibold">Vote</h2>
+
+				{#if !user}
+					<p class="mb-4 text-sm text-muted">Connectez-vous pour voter.</p>
+					<a
+						href={`/auth/login?returnTo=${encodeURIComponent(page.url.pathname)}`}
+						class="btn btn-primary w-full"
+					>
+						Se connecter
+					</a>
+				{:else if data.hasVoted}
+					<p class="text-sm text-emerald-700 dark:text-emerald-300">Vous avez déjà voté.</p>
+				{:else if data.candidacies.length === 0}
+					<p class="text-sm text-muted">Aucun candidat pour l'instant.</p>
+				{:else}
+					<form method="POST" action="?/vote" class="space-y-3">
+						<fieldset class="space-y-2">
+							<legend class="sr-only">Choisissez un candidat</legend>
+							{#each data.candidacies as candidacy (candidacy.uuid)}
+								<label
+									class="flex cursor-pointer items-start gap-3 border border-line px-3 py-2.5 text-sm transition-colors hover:border-accent-600/60"
+								>
+									<input
+										type="radio"
+										name="candidacy_uuid"
+										value={candidacy.uuid}
+										required
+										class="mt-0.5 h-4 w-4 accent-accent-600"
+									/>
+									<span class="min-w-0 flex-1">
+										<span class="block font-medium">{candidacy.userName || 'Candidat'}</span>
+										{#if candidacy.message}
+											<span class="mt-1 block text-sm whitespace-pre-line text-muted">
+												{candidacy.message}
+											</span>
+										{/if}
+									</span>
+									{#if userCandidacy?.uuid === candidacy.uuid}
+										<span class="shrink-0 text-xs text-muted">Vous</span>
+									{/if}
+								</label>
+							{/each}
+						</fieldset>
+						<button type="submit" class="btn btn-primary w-full">Confirmer le vote</button>
+						<p class="text-xs text-muted">Un seul vote par personne, définitif.</p>
+					</form>
+				{/if}
+			{:else}
+				<h2 class="mb-3 text-base font-semibold">Candidature</h2>
+
+				{#if !user}
+					<p class="mb-4 text-sm text-muted">Connectez-vous pour candidater.</p>
+					<a
+						href={`/auth/login?returnTo=${encodeURIComponent(page.url.pathname)}`}
+						class="btn btn-primary w-full"
+					>
+						Se connecter
+					</a>
+				{:else if userCandidacy}
+					<p class="text-sm text-emerald-700 dark:text-emerald-300">
+						Vous êtes candidat à cette élection.
+					</p>
+				{:else}
+					<p class="mb-4 text-sm text-muted">Les candidatures sont ouvertes.</p>
+					<form
+						method="POST"
+						action="?/candidacy"
+						class="space-y-3"
+						onsubmit={(event) => {
+							if (!confirm('Déposer votre candidature pour cette élection ?')) {
+								event.preventDefault();
+							}
+						}}
+					>
+						<div>
+							<label for="candidacy-message" class="mb-1.5 block text-sm font-medium">
+								Message <span class="font-normal text-muted">(optionnel)</span>
+							</label>
+							<textarea
+								id="candidacy-message"
+								name="message"
+								rows="3"
+								maxlength="500"
+								placeholder="Présentez votre candidature aux votants."
+								class="field"
+								value={candidacyMessage}
+							></textarea>
+							<p class="mt-1 text-xs text-muted">500 caractères maximum.</p>
+						</div>
+						<button type="submit" class="btn btn-primary w-full">Déposer ma candidature</button>
+					</form>
+				{/if}
+			{/if}
+		</div>
+	</aside>
+</div>
