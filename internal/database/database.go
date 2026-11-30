@@ -42,6 +42,7 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 		&models.CandidacyLogo{},
 		&models.UserVoteTracking{},
 		&models.VoteCount{},
+		&models.BlankVoteCount{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}

@@ -18,8 +18,10 @@ type ElectionResultRow struct {
 }
 
 type ElectionResults struct {
-	ElectionUUID  uuid.UUID           `json:"election_uuid"`
-	ElectionTitle string              `json:"election_title"`
-	TotalVotes    int                 `json:"total_votes"`
-	Results       []ElectionResultRow `json:"results"`
+	ElectionUUID    uuid.UUID           `json:"election_uuid"`
+	ElectionTitle   string              `json:"election_title"`
+	TotalVotes      int                 `json:"total_votes"`
+	BlankVotes      int                 `json:"blank_votes"`
+	BlankPercentage float64             `json:"blank_percentage"`
+	Results         []ElectionResultRow `json:"results"`
 }

@@ -273,11 +273,22 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 		totalVotes += row.VoteCount
 	}
 
+	var blankRow models.BlankVoteCount
+	if err := s.db.Where("election_uuid = ?", electionUUID).First(&blankRow).Error; err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("failed to get blank vote count: %w", err)
+		}
+	}
+	blankVotes := blankRow.VoteCount
+	// Blank votes are real ballots: they count in the turnout and therefore in
+	// the percentage denominator.
+	allVotes := totalVotes + blankVotes
+
 	results := make([]models.ElectionResultRow, len(rows))
 	for i, row := range rows {
 		percentage := 0.0
-		if totalVotes > 0 {
-			percentage = float64(row.VoteCount) / float64(totalVotes) * 100
+		if allVotes > 0 {
+			percentage = float64(row.VoteCount) / float64(allVotes) * 100
 		}
 		results[i] = models.ElectionResultRow{
 			CandidacyUUID: row.CandidacyUUID,
@@ -289,10 +300,17 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 		}
 	}
 
+	blankPercentage := 0.0
+	if allVotes > 0 {
+		blankPercentage = float64(blankVotes) / float64(allVotes) * 100
+	}
+
 	return &models.ElectionResults{
-		ElectionUUID:  electionUUID,
-		ElectionTitle: election.Title,
-		TotalVotes:    totalVotes,
-		Results:       results,
+		ElectionUUID:    electionUUID,
+		ElectionTitle:   election.Title,
+		TotalVotes:      allVotes,
+		BlankVotes:      blankVotes,
+		BlankPercentage: blankPercentage,
+		Results:         results,
 	}, nil
 }

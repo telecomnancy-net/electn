@@ -677,6 +677,9 @@ paths:
                   hasVoted:
                     type: boolean
                     description: Whether the user has voted for this election
+                  is_blank:
+                    type: boolean
+                    description: Whether the recorded vote is a blank vote
         "401":
           description: Not authenticated
           content:
@@ -690,7 +693,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
     post:
-      summary: Vote for a candidate in an election
+      summary: Vote for a candidate or cast a blank vote
       operationId: postElectionVote
       security:
         - SessionAuth: []
@@ -711,12 +714,16 @@ paths:
                 candidacy_uuid:
                   type: string
                   format: uuid
-                  description: UUID of the candidate to vote for
+                  description: UUID of the candidate to vote for. Omit when blank_vote is true.
+                blank_vote:
+                  type: boolean
+                  default: false
+                  description: Cast a blank vote. Mutually exclusive with candidacy_uuid.
       responses:
         "201":
           description: Vote submitted successfully
         "400":
-          description: Invalid request (missing or malformed candidacy_uuid)
+          description: Invalid request (candidacy_uuid and blank_vote are both set or both missing)
           content:
             application/json:
               schema:
@@ -1981,6 +1988,12 @@ components:
         total_votes:
           type: integer
           format: int32
+        blank_votes:
+          type: integer
+          format: int32
+        blank_percentage:
+          type: number
+          format: float
         results:
           type: array
           items:

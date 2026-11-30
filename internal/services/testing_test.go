@@ -64,6 +64,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 		&models.CandidacyLogo{},
 		&models.UserVoteTracking{},
 		&models.VoteCount{},
+		&models.BlankVoteCount{},
 	); err != nil {
 		t.Fatalf("migrate test schema: %v", err)
 	}
@@ -78,7 +79,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 
 func resetTestDB(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	const truncate = `TRUNCATE TABLE users, user_groups, user_group_members, election_groups, elections, election_audiences, candidacies, candidacy_logos, user_vote_trackings, vote_counts RESTART IDENTITY CASCADE`
+	const truncate = `TRUNCATE TABLE users, user_groups, user_group_members, election_groups, elections, election_audiences, candidacies, candidacy_logos, user_vote_trackings, vote_counts, blank_vote_counts RESTART IDENTITY CASCADE`
 	if err := db.Exec(truncate).Error; err != nil {
 		t.Fatalf("truncate test tables: %v", err)
 	}

@@ -128,13 +128,20 @@ func (s *ServerHandler) GetElectionVote(c echo.Context, electionUuid types.UUID)
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to get election"))
 	}
 
-	hasVoted, err := s.voteService.HasVoted(uuid.UUID(electionUuid), currentUserUUID)
+	hasVoted := false
+	isBlank := false
+	tracking, err := s.voteService.GetVoteStatus(uuid.UUID(electionUuid), currentUserUUID)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to check if user has voted"))
+	}
+	if tracking != nil {
+		hasVoted = true
+		isBlank = tracking.IsBlank
 	}
 
 	return api.GetElectionVote200JSONResponse{
 		HasVoted: &hasVoted,
+		IsBlank:  &isBlank,
 	}.VisitGetElectionVoteResponse(c.Response())
 }
 
@@ -144,8 +151,14 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 		return api.PostElectionVote400JSONResponse(apiError("invalid_request", "Failed to parse request body")).
 			VisitPostElectionVoteResponse(c.Response())
 	}
-	if req.CandidacyUuid == nil {
-		return api.PostElectionVote400JSONResponse(apiError("invalid_request", "candidacy_uuid is required")).
+
+	blankVote := req.BlankVote != nil && *req.BlankVote
+	if blankVote && req.CandidacyUuid != nil {
+		return api.PostElectionVote400JSONResponse(apiError("invalid_request", "candidacy_uuid and blank_vote are mutually exclusive")).
+			VisitPostElectionVoteResponse(c.Response())
+	}
+	if !blankVote && req.CandidacyUuid == nil {
+		return api.PostElectionVote400JSONResponse(apiError("invalid_request", "candidacy_uuid or blank_vote is required")).
 			VisitPostElectionVoteResponse(c.Response())
 	}
 
@@ -154,7 +167,11 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 		return unauthorized(c)
 	}
 
-	err = s.voteService.Vote(uuid.UUID(electionUuid), currentUserUUID, uuid.UUID(*req.CandidacyUuid))
+	if blankVote {
+		err = s.voteService.VoteBlank(uuid.UUID(electionUuid), currentUserUUID)
+	} else {
+		err = s.voteService.Vote(uuid.UUID(electionUuid), currentUserUUID, uuid.UUID(*req.CandidacyUuid))
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, services.ErrAlreadyVoted):

@@ -263,6 +263,8 @@ func electionResultsToAPI(results *models.ElectionResults) api.ElectionResults {
 	electionUUID := types.UUID(results.ElectionUUID)
 	title := results.ElectionTitle
 	totalVotes := int32(results.TotalVotes)
+	blankVotes := int32(results.BlankVotes)
+	blankPercentage := float32(results.BlankPercentage)
 
 	rows := make([]api.ElectionResult, len(results.Results))
 	for i, row := range results.Results {
@@ -282,10 +284,12 @@ func electionResultsToAPI(results *models.ElectionResults) api.ElectionResults {
 	}
 
 	return api.ElectionResults{
-		ElectionUuid:  &electionUUID,
-		ElectionTitle: &title,
-		TotalVotes:    &totalVotes,
-		Results:       &rows,
+		ElectionUuid:    &electionUUID,
+		ElectionTitle:   &title,
+		TotalVotes:      &totalVotes,
+		BlankVotes:      &blankVotes,
+		BlankPercentage: &blankPercentage,
+		Results:         &rows,
 	}
 }
 

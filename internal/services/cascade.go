@@ -36,6 +36,11 @@ func deleteElectionData(tx *gorm.DB, electionUUID uuid.UUID) error {
 		return fmt.Errorf("failed to delete vote counts: %w", err)
 	}
 
+	if err := tx.Where("election_uuid = ?", electionUUID).
+		Delete(&models.BlankVoteCount{}).Error; err != nil {
+		return fmt.Errorf("failed to delete blank vote counts: %w", err)
+	}
+
 	if err := tx.Unscoped().Where("election_uuid = ?", electionUUID).
 		Delete(&models.UserVoteTracking{}).Error; err != nil {
 		return fmt.Errorf("failed to delete vote trackings: %w", err)
