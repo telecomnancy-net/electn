@@ -54,6 +54,21 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 	if err := db.Exec("ALTER TABLE candidacies ALTER COLUMN user_uuid DROP NOT NULL").Error; err != nil {
 		return nil, fmt.Errorf("failed to relax candidacies.user_uuid: %w", err)
 	}
+
+	// Existing elections that were already opened, or that already received
+	// votes, must not fall back into the candidacy phase. This backfill is
+	// idempotent and only ever sets the flag to true.
+	if err := db.Exec(`
+		UPDATE elections
+		SET has_been_opened = true
+		WHERE is_open = true
+		   OR EXISTS (
+			SELECT 1 FROM user_vote_trackings
+			WHERE user_vote_trackings.election_uuid = elections.uuid
+		   )
+	`).Error; err != nil {
+		return nil, fmt.Errorf("failed to backfill elections.has_been_opened: %w", err)
+	}
 	return db, nil
 }
 

@@ -50,7 +50,7 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 			return ErrManualCandidaciesEnabled
 		}
 
-		if election.IsOpen {
+		if election.IsOpen || election.HasBeenOpened {
 			return ErrCandidacyClosed
 		}
 
@@ -135,7 +135,7 @@ func (s *CandidacyService) AddManualCandidacy(electionUUID, userUUID uuid.UUID, 
 		if !election.ManualCandidacies {
 			return ErrManualCandidaciesDisabled
 		}
-		if election.IsOpen {
+		if election.IsOpen || election.HasBeenOpened {
 			return ErrCandidacyClosed
 		}
 
@@ -201,7 +201,7 @@ func (s *CandidacyService) RemoveManualCandidacy(electionUUID, candidacyUUID, us
 		if !election.ManualCandidacies {
 			return ErrManualCandidaciesDisabled
 		}
-		if election.IsOpen {
+		if election.IsOpen || election.HasBeenOpened {
 			return ErrWithdrawClosed
 		}
 
@@ -240,7 +240,7 @@ func (s *CandidacyService) SetCandidacyLogo(electionUUID, candidacyUUID, userUUI
 		if !election.ManualCandidacies {
 			return ErrManualCandidaciesDisabled
 		}
-		if election.IsOpen {
+		if election.IsOpen || election.HasBeenOpened {
 			return ErrWithdrawClosed
 		}
 
@@ -274,7 +274,7 @@ func (s *CandidacyService) DeleteCandidacyLogo(electionUUID, candidacyUUID, user
 		if !election.ManualCandidacies {
 			return ErrManualCandidaciesDisabled
 		}
-		if election.IsOpen {
+		if election.IsOpen || election.HasBeenOpened {
 			return ErrWithdrawClosed
 		}
 
@@ -431,7 +431,7 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 			}
 			return fmt.Errorf("failed to get election: %w", err)
 		}
-		if election.IsOpen {
+		if election.IsOpen || election.HasBeenOpened {
 			return ErrWithdrawClosed
 		}
 

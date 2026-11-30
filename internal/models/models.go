@@ -113,6 +113,10 @@ type Election struct {
 	Description   string    `gorm:"type:text" json:"description"`
 	IsOpen        bool      `gorm:"default:false" json:"is_open"`
 	IsLiveResults bool      `gorm:"default:false" json:"is_live_results"`
+	// HasBeenOpened records that the election was opened at least once. Once
+	// true, closing the vote ends the candidacy phase for good: an election is
+	// either in preparation (candidacies) or closed, never back to preparation.
+	HasBeenOpened bool `gorm:"default:false" json:"has_been_opened"`
 	// ManualCandidacies means the organiser creates the candidates (entities
 	// without an account) instead of letting users submit a candidacy.
 	ManualCandidacies bool           `gorm:"default:false" json:"manual_candidacies"`

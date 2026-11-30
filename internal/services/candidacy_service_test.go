@@ -44,6 +44,34 @@ func TestSubmitCandidacyRejectsOpenElection(t *testing.T) {
 	}
 }
 
+func TestSubmitCandidacyRejectsElectionClosedAfterOpening(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+	elections := NewElectionService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	if _, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, true); err != nil {
+		t.Fatalf("open election: %v", err)
+	}
+	closed, err := elections.ToggleElectionOpen(election.UUID, false, owner.UUID, true)
+	if err != nil {
+		t.Fatalf("close election: %v", err)
+	}
+	if !closed.HasBeenOpened {
+		t.Fatalf("expected the election to remember it was opened")
+	}
+
+	_, err = candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if !errors.Is(err, ErrCandidacyClosed) {
+		t.Fatalf("expected ErrCandidacyClosed after closing the vote, got %v", err)
+	}
+	if count := assertRowCount(t, db, &models.Candidacy{}, "election_uuid = ?", election.UUID); count != 0 {
+		t.Fatalf("expected no candidacy, got %d", count)
+	}
+}
+
 func TestSubmitCandidacyRejectsDuplicate(t *testing.T) {
 	db := newTestDB(t)
 	candidacies := NewCandidacyService(db)

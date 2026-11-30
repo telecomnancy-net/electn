@@ -44,6 +44,7 @@ func electionToAPI(election *models.Election) api.Election {
 		Description:       description,
 		IsOpen:            &isOpen,
 		IsLiveResults:     &isLiveResults,
+		HasBeenOpened:     &election.HasBeenOpened,
 		ManualCandidacies: &election.ManualCandidacies,
 		CreatedByUuid:     &createdByUUID,
 		CreatedAt:         &createdAt,

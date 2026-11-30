@@ -151,8 +151,10 @@ func (s *ElectionService) GetEligibility(electionUUID, userUUID uuid.UUID) (*Ele
 		IsVoter:             isVoter,
 		IsCandidate:         isCandidate,
 		CanVote:             election.IsOpen && isVoter,
+		// Candidacies are only possible before the first opening. Once the
+		// election has been opened and closed, it is finished for candidates.
 		// Users never submit a candidacy when the organiser creates the
 		// candidates manually, regardless of the candidacy audience.
-		CanCandidacy: !election.IsOpen && !election.ManualCandidacies && isCandidate,
+		CanCandidacy: !election.IsOpen && !election.HasBeenOpened && !election.ManualCandidacies && isCandidate,
 	}, nil
 }

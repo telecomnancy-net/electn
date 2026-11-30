@@ -35,6 +35,34 @@ func TestEligibilityOpenElection(t *testing.T) {
 	}
 }
 
+func TestEligibilityClosedAfterOpening(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+	owner := createUser(t, db)
+
+	election, err := elections.CreateElection("Clôturée", "", owner.UUID, false, false, nil, nil)
+	if err != nil {
+		t.Fatalf("create election: %v", err)
+	}
+	if _, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, true); err != nil {
+		t.Fatalf("open election: %v", err)
+	}
+	if _, err := elections.ToggleElectionOpen(election.UUID, false, owner.UUID, true); err != nil {
+		t.Fatalf("close election: %v", err)
+	}
+
+	eligibility, err := elections.GetEligibility(election.UUID, owner.UUID)
+	if err != nil {
+		t.Fatalf("get eligibility: %v", err)
+	}
+	if eligibility.CanVote {
+		t.Fatalf("expected voting to be closed, got %+v", eligibility)
+	}
+	if eligibility.CanCandidacy {
+		t.Fatalf("expected candidacies to be closed after the vote, got %+v", eligibility)
+	}
+}
+
 func TestEligibilityRestrictedVoteAndCandidacy(t *testing.T) {
 	db := newTestDB(t)
 	elections := NewElectionService(db)

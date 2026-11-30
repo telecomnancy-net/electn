@@ -112,9 +112,14 @@ func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool,
 			return ErrForbidden
 		}
 
+		// Opening the club elections permanently ends their candidacy phase.
+		updates := map[string]interface{}{"is_open": isOpen}
+		if isOpen {
+			updates["has_been_opened"] = true
+		}
 		if err := tx.Model(&models.Election{}).
 			Where("group_uuid = ?", groupUUID).
-			Update("is_open", isOpen).Error; err != nil {
+			Updates(updates).Error; err != nil {
 			return fmt.Errorf("failed to update election group status: %w", err)
 		}
 		return nil

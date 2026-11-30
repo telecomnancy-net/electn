@@ -212,7 +212,13 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 			return ErrForbidden
 		}
 
-		if err := tx.Model(&election).Update("is_open", isOpen).Error; err != nil {
+		// Opening the election permanently ends the candidacy phase, even if
+		// it is closed again later.
+		updates := map[string]interface{}{"is_open": isOpen}
+		if isOpen {
+			updates["has_been_opened"] = true
+		}
+		if err := tx.Model(&election).Updates(updates).Error; err != nil {
 			return fmt.Errorf("failed to update election status: %w", err)
 		}
 		if err := tx.Preload("Audiences").Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
