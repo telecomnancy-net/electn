@@ -606,6 +606,8 @@ export interface components {
             title?: string;
             description?: string;
             readonly is_open?: boolean;
+            /** @description True once the election has been opened at least once. After that, closing it ends the candidacy phase. */
+            readonly has_been_opened?: boolean;
             is_live_results?: boolean;
             /** @description When true, the organiser creates the candidates and users cannot submit a candidacy. */
             readonly manual_candidacies?: boolean;

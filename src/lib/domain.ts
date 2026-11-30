@@ -51,6 +51,7 @@ export function normalizeElection(raw: unknown): Election {
 		title: text(data.title),
 		description: text(data.description),
 		isOpen: bool(data.is_open),
+		hasBeenOpened: bool(data.has_been_opened),
 		isLiveResults: bool(data.is_live_results),
 		manualCandidacies: bool(data.manual_candidacies),
 		groupUuid: text(data.group_uuid),
@@ -206,15 +207,25 @@ export function normalizeResults(raw: unknown): ElectionResults {
 }
 
 export function electionPhase(election: Election): ElectionPhase {
-	return election.isOpen ? 'open' : 'preparation';
+	if (election.isOpen) return 'open';
+	// Once an election has been opened, closing it ends the candidacy phase
+	// for good: it never falls back to the preparation phase.
+	return election.hasBeenOpened ? 'closed' : 'preparation';
 }
 
 export function phaseLabel(election: Election): string {
-	return election.isOpen ? 'Scrutin ouvert' : 'Candidatures';
+	switch (electionPhase(election)) {
+		case 'open':
+			return 'Scrutin ouvert';
+		case 'closed':
+			return 'Scrutin clôturé';
+		default:
+			return 'Candidatures';
+	}
 }
 
 export function isCandidacyPhase(election: Election): boolean {
-	return !election.isOpen;
+	return electionPhase(election) === 'preparation';
 }
 
 export function myCandidacy(candidacies: Candidacy[], user: User | null): Candidacy | undefined {

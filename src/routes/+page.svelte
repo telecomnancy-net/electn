@@ -3,14 +3,16 @@
 	import ElectionCard from '$lib/components/ElectionCard.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import GroupCard from '$lib/components/GroupCard.svelte';
-	import { standaloneElections } from '$lib/domain';
+	import { isCandidacyPhase, standaloneElections } from '$lib/domain';
 
 	let { data } = $props();
 
 	const groups = $derived(data.groups);
 	const standalone = $derived(standaloneElections(data.elections));
 	const openElections = $derived(standalone.filter((election) => election.isOpen).slice(0, 6));
-	const upcomingElections = $derived(standalone.filter((election) => !election.isOpen).slice(0, 6));
+	const upcomingElections = $derived(
+		standalone.filter((election) => isCandidacyPhase(election)).slice(0, 6)
+	);
 	const hasContent = $derived(groups.length > 0 || standalone.length > 0);
 </script>
 

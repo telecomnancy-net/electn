@@ -2,7 +2,13 @@
 	import { page } from '$app/state';
 	import Alert from '$lib/components/Alert.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import { formatDate, candidacyDisplayName, candidacyLogoUrl, myCandidacy } from '$lib/domain';
+	import {
+		formatDate,
+		candidacyDisplayName,
+		candidacyLogoUrl,
+		isCandidacyPhase,
+		myCandidacy
+	} from '$lib/domain';
 
 	let { data, form } = $props();
 
@@ -31,7 +37,8 @@
 	const candidacyRestricted = $derived(data.election.candidateGroupUuids.length > 0);
 	const canVote = $derived(data.eligibility ? data.eligibility.canVote : !voteRestricted);
 	const canCandidacy = $derived(
-		!data.election.manualCandidacies &&
+		isCandidacyPhase(data.election) &&
+			!data.election.manualCandidacies &&
 			(data.eligibility ? data.eligibility.canCandidacy : !candidacyRestricted)
 	);
 </script>
@@ -211,6 +218,11 @@
 						<p class="text-xs text-muted">Un seul vote par personne, définitif.</p>
 					</form>
 				{/if}
+			{:else if !isCandidacyPhase(data.election)}
+				<h2 class="mb-3 text-base font-semibold">Candidature</h2>
+				<p class="text-sm text-muted">
+					Le scrutin est clôturé : les candidatures ne sont plus ouvertes.
+				</p>
 			{:else}
 				<h2 class="mb-3 text-base font-semibold">Candidature</h2>
 

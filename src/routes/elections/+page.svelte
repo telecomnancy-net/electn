@@ -3,11 +3,11 @@
 	import ElectionCard from '$lib/components/ElectionCard.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import GroupCard from '$lib/components/GroupCard.svelte';
-	import { groupIsOpen, standaloneElections } from '$lib/domain';
+	import { groupIsOpen, isCandidacyPhase, standaloneElections } from '$lib/domain';
 
 	let { data } = $props();
 
-	let filter = $state<'all' | 'open' | 'preparation'>('all');
+	let filter = $state<'all' | 'open' | 'preparation' | 'closed'>('all');
 	let query = $state('');
 
 	const groups = $derived(data.groups);
@@ -20,7 +20,10 @@
 	const filteredGroups = $derived(
 		groups.filter((group) => {
 			const isOpen = groupIsOpen(group);
-			const matchesFilter = filter === 'all' || (filter === 'open' ? isOpen : !isOpen);
+			const isClosed = !isOpen && group.elections.every((election) => election.hasBeenOpened);
+			const matchesFilter =
+				filter === 'all' ||
+				(filter === 'open' ? isOpen : filter === 'closed' ? isClosed : !isOpen && !isClosed);
 			return (
 				matchesFilter && matchesQuery(group.title, group.description, query.trim().toLowerCase())
 			);
@@ -30,7 +33,12 @@
 	const filteredElections = $derived(
 		standalone.filter((election) => {
 			const matchesFilter =
-				filter === 'all' || (filter === 'open' ? election.isOpen : !election.isOpen);
+				filter === 'all' ||
+				(filter === 'open'
+					? election.isOpen
+					: filter === 'closed'
+						? !election.isOpen && election.hasBeenOpened
+						: isCandidacyPhase(election));
 			return (
 				matchesFilter &&
 				matchesQuery(election.title, election.description, query.trim().toLowerCase())
@@ -43,7 +51,8 @@
 	const filters = [
 		{ value: 'all', label: 'Toutes' },
 		{ value: 'open', label: 'Ouvertes' },
-		{ value: 'preparation', label: 'Candidatures' }
+		{ value: 'preparation', label: 'Candidatures' },
+		{ value: 'closed', label: 'Clôturées' }
 	] as const;
 </script>
 

@@ -1,10 +1,15 @@
 <script lang="ts">
-	import { formatDate, roleLabel } from '$lib/domain';
-	import type { ElectionGroup } from '$lib/types';
+	import { electionPhase, formatDate, phaseLabel, roleLabel } from '$lib/domain';
+	import type { Election, ElectionGroup } from '$lib/types';
 
 	let { group }: { group: ElectionGroup } = $props();
 
 	const openCount = $derived(group.elections.filter((election) => election.isOpen).length);
+
+	function dotClass(election: Election): string {
+		const phase = electionPhase(election);
+		return phase === 'open' ? 'bg-emerald-600' : phase === 'closed' ? 'bg-ink/40' : 'bg-amber-600';
+	}
 </script>
 
 <a
@@ -24,10 +29,10 @@
 		{#each group.elections as election (election.uuid)}
 			<li class="flex items-center justify-between gap-3">
 				<span class="flex items-center gap-2">
-					<span class="h-1.5 w-1.5 {election.isOpen ? 'bg-emerald-600' : 'bg-amber-600'}"></span>
+					<span class="h-1.5 w-1.5 {dotClass(election)}"></span>
 					{roleLabel(election.role) || election.title}
 				</span>
-				<span class="text-xs text-muted">{election.isOpen ? 'Ouvert' : 'Candidatures'}</span>
+				<span class="text-xs text-muted">{phaseLabel(election)}</span>
 			</li>
 		{/each}
 	</ul>

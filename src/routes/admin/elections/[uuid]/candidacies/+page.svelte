@@ -2,7 +2,12 @@
 	import { page } from '$app/state';
 	import Alert from '$lib/components/Alert.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import { candidacyDisplayName, candidacyLogoUrl, formatDate } from '$lib/domain';
+	import {
+		candidacyDisplayName,
+		candidacyLogoUrl,
+		formatDate,
+		isCandidacyPhase
+	} from '$lib/domain';
 
 	let { data, form } = $props();
 
@@ -48,11 +53,15 @@
 		/>
 	</div>
 {:else}
-	{#if data.election.isOpen}
+	{#if !isCandidacyPhase(data.election)}
 		<p
 			class="mt-4 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
 		>
-			Le scrutin est ouvert : les candidats et leurs logos ne peuvent plus être modifiés.
+			{#if data.election.isOpen}
+				Le scrutin est ouvert : les candidats et leurs logos ne peuvent plus être modifiés.
+			{:else}
+				Le scrutin est clôturé : les candidats et leurs logos ne peuvent plus être modifiés.
+			{/if}
 		</p>
 	{/if}
 
@@ -94,7 +103,7 @@
 								</div>
 							</div>
 
-							{#if !data.election.isOpen}
+							{#if isCandidacyPhase(data.election)}
 								<div class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-3">
 									<form
 										method="POST"
@@ -152,7 +161,7 @@
 			{/if}
 		</section>
 
-		{#if !data.election.isOpen}
+		{#if isCandidacyPhase(data.election)}
 			<aside>
 				<form method="POST" action="?/add" enctype="multipart/form-data" class="card space-y-4 p-5">
 					<h2 class="text-base font-semibold">Ajouter un candidat</h2>

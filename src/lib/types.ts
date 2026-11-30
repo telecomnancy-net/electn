@@ -11,6 +11,7 @@ export interface Election {
 	title: string;
 	description: string;
 	isOpen: boolean;
+	hasBeenOpened: boolean;
 	isLiveResults: boolean;
 	manualCandidacies: boolean;
 	groupUuid: string;
@@ -96,7 +97,7 @@ export interface ElectionResults {
 	results: ResultRow[];
 }
 
-export type ElectionPhase = 'preparation' | 'open';
+export type ElectionPhase = 'preparation' | 'open' | 'closed';
 
 export type ElectionRole = 'president' | 'secretary' | 'treasurer';
 
