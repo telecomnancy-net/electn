@@ -16,6 +16,7 @@ type ServerHandler struct {
 	electionService      *services.ElectionService
 	electionGroupService *services.ElectionGroupService
 	userService          *services.UserService
+	userGroupService     *services.UserGroupService
 	voteService          *services.VoteService
 	candidacyService     *services.CandidacyService
 	config               *config.Config
@@ -28,6 +29,7 @@ func NewServer(
 	electionService *services.ElectionService,
 	electionGroupService *services.ElectionGroupService,
 	userService *services.UserService,
+	userGroupService *services.UserGroupService,
 	voteService *services.VoteService,
 	candidacyService *services.CandidacyService,
 	cfg *config.Config,
@@ -39,6 +41,7 @@ func NewServer(
 		electionService:      electionService,
 		electionGroupService: electionGroupService,
 		userService:          userService,
+		userGroupService:     userGroupService,
 		voteService:          voteService,
 		candidacyService:     candidacyService,
 		config:               cfg,

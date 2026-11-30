@@ -28,48 +28,132 @@ const (
 	SessionAuthScopes = "SessionAuth.Scopes"
 )
 
+// AddUserGroupMembersRequest defines model for AddUserGroupMembersRequest.
+type AddUserGroupMembersRequest struct {
+	Members []UserImportItem `json:"members"`
+}
+
 // Candidacy defines model for Candidacy.
 type Candidacy struct {
-	CreatedAt    *time.Time          `json:"created_at,omitempty"`
-	ElectionUuid *openapi_types.UUID `json:"election_uuid,omitempty"`
+	CreatedAt     *time.Time          `json:"created_at,omitempty"`
+	ElectionUuid  *openapi_types.UUID `json:"election_uuid,omitempty"`
+	HasLogo       *bool               `json:"has_logo,omitempty"`
+	LogoUpdatedAt *time.Time          `json:"logo_updated_at,omitempty"`
 
 	// Message Optional message attached to the candidacy
-	Message  *string             `json:"message,omitempty"`
-	UserName *string             `json:"user_name,omitempty"`
+	Message *string `json:"message,omitempty"`
+
+	// Name Entity name for a manually created candidate.
+	Name     *string `json:"name,omitempty"`
+	UserName *string `json:"user_name,omitempty"`
+
+	// UserUuid Absent when the candidate was created manually by the organiser.
 	UserUuid *openapi_types.UUID `json:"user_uuid,omitempty"`
 	Uuid     *openapi_types.UUID `json:"uuid,omitempty"`
 }
 
+// CandidacyLogoUpload defines model for CandidacyLogoUpload.
+type CandidacyLogoUpload struct {
+	// ContentType Ignored; the real format is detected from the image bytes.
+	ContentType *string `json:"content_type,omitempty"`
+
+	// Data Base64-encoded PNG, JPEG or WebP image (256 KB maximum).
+	Data []byte `json:"data"`
+}
+
 // CreateElectionGroupRequest defines model for CreateElectionGroupRequest.
 type CreateElectionGroupRequest struct {
-	Description   *string `json:"description,omitempty"`
-	IsLiveResults *bool   `json:"is_live_results,omitempty"`
-	Title         string  `json:"title"`
+	// CandidateGroupUuids Groups allowed to submit a candidacy in all three club elections.
+	CandidateGroupUuids *[]openapi_types.UUID `json:"candidate_group_uuids,omitempty"`
+	Description         *string               `json:"description,omitempty"`
+	IsLiveResults       *bool                 `json:"is_live_results,omitempty"`
+
+	// ManualCandidacies Create the candidates manually instead of letting users submit a candidacy.
+	ManualCandidacies *bool  `json:"manual_candidacies,omitempty"`
+	Title             string `json:"title"`
+
+	// VoterGroupUuids Groups allowed to vote in all three club elections. Empty means open to everyone.
+	VoterGroupUuids *[]openapi_types.UUID `json:"voter_group_uuids,omitempty"`
 }
 
 // CreateElectionRequest defines model for CreateElectionRequest.
 type CreateElectionRequest struct {
-	Description   *string `json:"description,omitempty"`
-	IsLiveResults *bool   `json:"is_live_results,omitempty"`
-	Title         string  `json:"title"`
+	// CandidateGroupUuids Groups allowed to submit a candidacy. Empty means open to everyone.
+	CandidateGroupUuids *[]openapi_types.UUID `json:"candidate_group_uuids,omitempty"`
+	Description         *string               `json:"description,omitempty"`
+	IsLiveResults       *bool                 `json:"is_live_results,omitempty"`
+
+	// ManualCandidacies Create the candidates manually instead of letting users submit a candidacy.
+	ManualCandidacies *bool  `json:"manual_candidacies,omitempty"`
+	Title             string `json:"title"`
+
+	// VoterGroupUuids Groups allowed to vote. Empty means open to everyone.
+	VoterGroupUuids *[]openapi_types.UUID `json:"voter_group_uuids,omitempty"`
+}
+
+// CreateManualCandidacyRequest defines model for CreateManualCandidacyRequest.
+type CreateManualCandidacyRequest struct {
+	Logo *CandidacyLogoUpload `json:"logo,omitempty"`
+
+	// Message Optional description shown to voters
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+}
+
+// CreateUserGroupRequest defines model for CreateUserGroupRequest.
+type CreateUserGroupRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+}
+
+// CreateUserRequest defines model for CreateUserRequest.
+type CreateUserRequest struct {
+	Email   openapi_types.Email `json:"email"`
+	IsAdmin *bool               `json:"is_admin,omitempty"`
+	Name    *string             `json:"name,omitempty"`
+}
+
+// CreateUserResponse defines model for CreateUserResponse.
+type CreateUserResponse struct {
+	Created *bool `json:"created,omitempty"`
+	User    *User `json:"user,omitempty"`
 }
 
 // Election defines model for Election.
 type Election struct {
-	CreatedAt     *time.Time          `json:"created_at,omitempty"`
-	CreatedByUuid *openapi_types.UUID `json:"created_by_uuid,omitempty"`
-	Description   *string             `json:"description,omitempty"`
+	// CandidateGroupUuids Groups allowed to submit a candidacy. Empty means open to everyone.
+	CandidateGroupUuids *[]openapi_types.UUID `json:"candidate_group_uuids,omitempty"`
+	CreatedAt           *time.Time            `json:"created_at,omitempty"`
+	CreatedByUuid       *openapi_types.UUID   `json:"created_by_uuid,omitempty"`
+	Description         *string               `json:"description,omitempty"`
 
 	// GroupUuid UUID of the election group when this election belongs to a club
 	GroupUuid     *openapi_types.UUID `json:"group_uuid,omitempty"`
 	IsLiveResults *bool               `json:"is_live_results,omitempty"`
 	IsOpen        *bool               `json:"is_open,omitempty"`
 
+	// ManualCandidacies When true, the organiser creates the candidates and users cannot submit a candidacy.
+	ManualCandidacies *bool `json:"manual_candidacies,omitempty"`
+
 	// Role Role of this election inside its group (president, secretary, treasurer)
 	Role      *string             `json:"role,omitempty"`
 	Title     *string             `json:"title,omitempty"`
 	UpdatedAt *time.Time          `json:"updated_at,omitempty"`
 	Uuid      *openapi_types.UUID `json:"uuid,omitempty"`
+
+	// VoterGroupUuids Groups allowed to vote. Empty means the election is open to everyone.
+	VoterGroupUuids *[]openapi_types.UUID `json:"voter_group_uuids,omitempty"`
+}
+
+// ElectionEligibility defines model for ElectionEligibility.
+type ElectionEligibility struct {
+	CanCandidacy        *bool `json:"can_candidacy,omitempty"`
+	CanVote             *bool `json:"can_vote,omitempty"`
+	CandidateRestricted *bool `json:"candidate_restricted,omitempty"`
+	IsCandidate         *bool `json:"is_candidate,omitempty"`
+	IsOpen              *bool `json:"is_open,omitempty"`
+	IsVoter             *bool `json:"is_voter,omitempty"`
+	VoterRestricted     *bool `json:"voter_restricted,omitempty"`
 }
 
 // ElectionGroup defines model for ElectionGroup.
@@ -87,6 +171,8 @@ type ElectionGroup struct {
 type ElectionResult struct {
 	CandidacyUuid *openapi_types.UUID `json:"candidacy_uuid,omitempty"`
 	CandidateName *string             `json:"candidate_name,omitempty"`
+	HasLogo       *bool               `json:"has_logo,omitempty"`
+	LogoUpdatedAt *time.Time          `json:"logo_updated_at,omitempty"`
 	Percentage    *float32            `json:"percentage,omitempty"`
 	VoteCount     *int32              `json:"vote_count,omitempty"`
 }
@@ -106,6 +192,40 @@ type Error struct {
 	Message *string                 `json:"message,omitempty"`
 }
 
+// ImportSkip defines model for ImportSkip.
+type ImportSkip struct {
+	Email *string `json:"email,omitempty"`
+	Line  *int    `json:"line,omitempty"`
+
+	// Reason invalid_email, missing_email, duplicate_email, ...
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ImportUserGroupRequest defines model for ImportUserGroupRequest.
+type ImportUserGroupRequest struct {
+	// Csv UTF-8 CSV content with an email column and an optional name column.
+	Csv         string  `json:"csv"`
+	Description *string `json:"description,omitempty"`
+
+	// GroupUuid Add the CSV members to this existing group. Omit to create a new group.
+	GroupUuid *openapi_types.UUID `json:"group_uuid,omitempty"`
+
+	// Name Required when group_uuid is omitted.
+	Name *string `json:"name,omitempty"`
+}
+
+// ImportUserGroupResponse defines model for ImportUserGroupResponse.
+type ImportUserGroupResponse struct {
+	Group  *UserGroup        `json:"group,omitempty"`
+	Report *UserImportReport `json:"report,omitempty"`
+}
+
+// ImportUsersRequest defines model for ImportUsersRequest.
+type ImportUsersRequest struct {
+	// Csv UTF-8 CSV content with an email column and an optional name column.
+	Csv string `json:"csv"`
+}
+
 // SubmitCandidacyRequest defines model for SubmitCandidacyRequest.
 type SubmitCandidacyRequest struct {
 	// Message Optional message attached to the candidacy
@@ -114,9 +234,23 @@ type SubmitCandidacyRequest struct {
 
 // UpdateElectionRequest defines model for UpdateElectionRequest.
 type UpdateElectionRequest struct {
-	Description   *string `json:"description,omitempty"`
-	IsLiveResults *bool   `json:"is_live_results,omitempty"`
-	Title         *string `json:"title,omitempty"`
+	// ApplyToGroup When the election belongs to a club, apply the audience changes to all three elections.
+	ApplyToGroup *bool `json:"apply_to_group,omitempty"`
+
+	// CandidateGroupUuids Replace the candidacy audience. Omit to leave it unchanged; empty means open to everyone.
+	CandidateGroupUuids *[]openapi_types.UUID `json:"candidate_group_uuids,omitempty"`
+	Description         *string               `json:"description,omitempty"`
+	IsLiveResults       *bool                 `json:"is_live_results,omitempty"`
+	Title               *string               `json:"title,omitempty"`
+
+	// VoterGroupUuids Replace the voting audience. Omit to leave it unchanged; empty means open to everyone.
+	VoterGroupUuids *[]openapi_types.UUID `json:"voter_group_uuids,omitempty"`
+}
+
+// UpdateUserGroupRequest defines model for UpdateUserGroupRequest.
+type UpdateUserGroupRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
 }
 
 // User defines model for User.
@@ -124,9 +258,52 @@ type User struct {
 	CreatedAt *time.Time           `json:"created_at,omitempty"`
 	Email     *openapi_types.Email `json:"email,omitempty"`
 	IsAdmin   *bool                `json:"is_admin,omitempty"`
-	Name      *string              `json:"name,omitempty"`
-	UpdatedAt *time.Time           `json:"updated_at,omitempty"`
-	Uuid      *openapi_types.UUID  `json:"uuid,omitempty"`
+
+	// LastLoginAt Null until the account is claimed through Google OAuth.
+	LastLoginAt *time.Time          `json:"last_login_at,omitempty"`
+	Name        *string             `json:"name,omitempty"`
+	UpdatedAt   *time.Time          `json:"updated_at,omitempty"`
+	Uuid        *openapi_types.UUID `json:"uuid,omitempty"`
+}
+
+// UserGroup defines model for UserGroup.
+type UserGroup struct {
+	CreatedAt     *time.Time          `json:"created_at,omitempty"`
+	CreatedByUuid *openapi_types.UUID `json:"created_by_uuid,omitempty"`
+	Description   *string             `json:"description,omitempty"`
+	ElectionCount *int64              `json:"election_count,omitempty"`
+	MemberCount   *int64              `json:"member_count,omitempty"`
+	Name          *string             `json:"name,omitempty"`
+	UpdatedAt     *time.Time          `json:"updated_at,omitempty"`
+	Uuid          *openapi_types.UUID `json:"uuid,omitempty"`
+}
+
+// UserGroupMember defines model for UserGroupMember.
+type UserGroupMember struct {
+	AddedAt     *time.Time           `json:"added_at,omitempty"`
+	Email       *openapi_types.Email `json:"email,omitempty"`
+	LastLoginAt *time.Time           `json:"last_login_at,omitempty"`
+	Name        *string              `json:"name,omitempty"`
+	UserUuid    *openapi_types.UUID  `json:"user_uuid,omitempty"`
+}
+
+// UserImportItem defines model for UserImportItem.
+type UserImportItem struct {
+	Email openapi_types.Email `json:"email"`
+
+	// Line Optional CSV line number used in import reports.
+	Line *int    `json:"line,omitempty"`
+	Name *string `json:"name,omitempty"`
+}
+
+// UserImportReport defines model for UserImportReport.
+type UserImportReport struct {
+	AddedMembers   *int          `json:"added_members,omitempty"`
+	AlreadyMembers *int          `json:"already_members,omitempty"`
+	CreatedUsers   *int          `json:"created_users,omitempty"`
+	ExistingUsers  *int          `json:"existing_users,omitempty"`
+	Skipped        *[]ImportSkip `json:"skipped,omitempty"`
+	TotalRows      *int          `json:"total_rows,omitempty"`
 }
 
 // GetAuthCallbackParams defines parameters for GetAuthCallback.
@@ -135,6 +312,12 @@ type GetAuthCallbackParams struct {
 	State            string  `form:"state" json:"state"`
 	Error            *string `form:"error,omitempty" json:"error,omitempty"`
 	ErrorDescription *string `form:"error_description,omitempty" json:"error_description,omitempty"`
+}
+
+// GetCandidacyLogoParams defines parameters for GetCandidacyLogo.
+type GetCandidacyLogoParams struct {
+	// V Cache-busting version, usually logo_updated_at.
+	V *string `form:"v,omitempty" json:"v,omitempty"`
 }
 
 // PostElectionGroupOpenJSONBody defines parameters for PostElectionGroupOpen.
@@ -153,6 +336,20 @@ type PostElectionVoteJSONBody struct {
 	CandidacyUuid *openapi_types.UUID `json:"candidacy_uuid,omitempty"`
 }
 
+// GetUserGroupMembersParams defines parameters for GetUserGroupMembers.
+type GetUserGroupMembersParams struct {
+	Query  *string `form:"query,omitempty" json:"query,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetUsersParams defines parameters for GetUsers.
+type GetUsersParams struct {
+	Query  *string `form:"query,omitempty" json:"query,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // PostElectionGroupsJSONRequestBody defines body for PostElectionGroups for application/json ContentType.
 type PostElectionGroupsJSONRequestBody = CreateElectionGroupRequest
 
@@ -168,11 +365,35 @@ type PutElectionJSONRequestBody = UpdateElectionRequest
 // PostElectionCandidacyJSONRequestBody defines body for PostElectionCandidacy for application/json ContentType.
 type PostElectionCandidacyJSONRequestBody = SubmitCandidacyRequest
 
+// PostElectionManualCandidacyJSONRequestBody defines body for PostElectionManualCandidacy for application/json ContentType.
+type PostElectionManualCandidacyJSONRequestBody = CreateManualCandidacyRequest
+
+// PutCandidacyLogoJSONRequestBody defines body for PutCandidacyLogo for application/json ContentType.
+type PutCandidacyLogoJSONRequestBody = CandidacyLogoUpload
+
 // PostElectionOpenJSONRequestBody defines body for PostElectionOpen for application/json ContentType.
 type PostElectionOpenJSONRequestBody PostElectionOpenJSONBody
 
 // PostElectionVoteJSONRequestBody defines body for PostElectionVote for application/json ContentType.
 type PostElectionVoteJSONRequestBody PostElectionVoteJSONBody
+
+// PostUserGroupsJSONRequestBody defines body for PostUserGroups for application/json ContentType.
+type PostUserGroupsJSONRequestBody = CreateUserGroupRequest
+
+// PostUserGroupsImportJSONRequestBody defines body for PostUserGroupsImport for application/json ContentType.
+type PostUserGroupsImportJSONRequestBody = ImportUserGroupRequest
+
+// PutUserGroupJSONRequestBody defines body for PutUserGroup for application/json ContentType.
+type PutUserGroupJSONRequestBody = UpdateUserGroupRequest
+
+// PostUserGroupMembersJSONRequestBody defines body for PostUserGroupMembers for application/json ContentType.
+type PostUserGroupMembersJSONRequestBody = AddUserGroupMembersRequest
+
+// PostUsersJSONRequestBody defines body for PostUsers for application/json ContentType.
+type PostUsersJSONRequestBody = CreateUserRequest
+
+// PostUsersImportJSONRequestBody defines body for PostUsersImport for application/json ContentType.
+type PostUsersImportJSONRequestBody = ImportUsersRequest
 
 // RequestEditorFn  is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -259,6 +480,9 @@ type ClientInterface interface {
 	// GetAuthMe request
 	GetAuthMe(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCandidacyLogo request
+	GetCandidacyLogo(ctx context.Context, candidacyUuid openapi_types.UUID, params *GetCandidacyLogoParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetElectionGroups request
 	GetElectionGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -305,6 +529,25 @@ type ClientInterface interface {
 
 	PostElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostElectionManualCandidacyWithBody request with any body
+	PostElectionManualCandidacyWithBody(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostElectionManualCandidacy(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionManualCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteElectionCandidacy request
+	DeleteElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteCandidacyLogo request
+	DeleteCandidacyLogo(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCandidacyLogoWithBody request with any body
+	PutCandidacyLogoWithBody(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutCandidacyLogo(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, body PutCandidacyLogoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetElectionEligibility request
+	GetElectionEligibility(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetElectionLive request
 	GetElectionLive(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -326,6 +569,54 @@ type ClientInterface interface {
 
 	// GetHealth request
 	GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserGroups request
+	GetUserGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostUserGroupsWithBody request with any body
+	PostUserGroupsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostUserGroups(ctx context.Context, body PostUserGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostUserGroupsImportWithBody request with any body
+	PostUserGroupsImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostUserGroupsImport(ctx context.Context, body PostUserGroupsImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUserGroup request
+	DeleteUserGroup(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserGroup request
+	GetUserGroup(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutUserGroupWithBody request with any body
+	PutUserGroupWithBody(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutUserGroup(ctx context.Context, groupUuid openapi_types.UUID, body PutUserGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserGroupMembers request
+	GetUserGroupMembers(ctx context.Context, groupUuid openapi_types.UUID, params *GetUserGroupMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostUserGroupMembersWithBody request with any body
+	PostUserGroupMembersWithBody(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostUserGroupMembers(ctx context.Context, groupUuid openapi_types.UUID, body PostUserGroupMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteUserGroupMember request
+	DeleteUserGroupMember(ctx context.Context, groupUuid openapi_types.UUID, userUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUsers request
+	GetUsers(ctx context.Context, params *GetUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostUsersWithBody request with any body
+	PostUsersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostUsers(ctx context.Context, body PostUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostUsersImportWithBody request with any body
+	PostUsersImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostUsersImport(ctx context.Context, body PostUsersImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 func (c *Client) GetAuthCallback(ctx context.Context, params *GetAuthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -366,6 +657,18 @@ func (c *Client) GetAuthLogout(ctx context.Context, reqEditors ...RequestEditorF
 
 func (c *Client) GetAuthMe(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAuthMeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetCandidacyLogo(ctx context.Context, candidacyUuid openapi_types.UUID, params *GetCandidacyLogoParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCandidacyLogoRequest(c.Server, candidacyUuid, params)
 	if err != nil {
 		return nil, err
 	}
@@ -580,6 +883,90 @@ func (c *Client) PostElectionCandidacy(ctx context.Context, electionUuid openapi
 	return c.Client.Do(req)
 }
 
+func (c *Client) PostElectionManualCandidacyWithBody(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostElectionManualCandidacyRequestWithBody(c.Server, electionUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostElectionManualCandidacy(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionManualCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostElectionManualCandidacyRequest(c.Server, electionUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteElectionCandidacy(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteElectionCandidacyRequest(c.Server, electionUuid, candidacyUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteCandidacyLogo(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteCandidacyLogoRequest(c.Server, electionUuid, candidacyUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutCandidacyLogoWithBody(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCandidacyLogoRequestWithBody(c.Server, electionUuid, candidacyUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutCandidacyLogo(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, body PutCandidacyLogoJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCandidacyLogoRequest(c.Server, electionUuid, candidacyUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetElectionEligibility(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetElectionEligibilityRequest(c.Server, electionUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetElectionLive(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetElectionLiveRequest(c.Server, electionUuid)
 	if err != nil {
@@ -666,6 +1053,222 @@ func (c *Client) PostElectionVote(ctx context.Context, electionUuid openapi_type
 
 func (c *Client) GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHealthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetUserGroups(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserGroupsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUserGroupsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserGroupsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUserGroups(ctx context.Context, body PostUserGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserGroupsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUserGroupsImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserGroupsImportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUserGroupsImport(ctx context.Context, body PostUserGroupsImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserGroupsImportRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteUserGroup(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUserGroupRequest(c.Server, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetUserGroup(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserGroupRequest(c.Server, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutUserGroupWithBody(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUserGroupRequestWithBody(c.Server, groupUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutUserGroup(ctx context.Context, groupUuid openapi_types.UUID, body PutUserGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutUserGroupRequest(c.Server, groupUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetUserGroupMembers(ctx context.Context, groupUuid openapi_types.UUID, params *GetUserGroupMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserGroupMembersRequest(c.Server, groupUuid, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUserGroupMembersWithBody(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserGroupMembersRequestWithBody(c.Server, groupUuid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUserGroupMembers(ctx context.Context, groupUuid openapi_types.UUID, body PostUserGroupMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUserGroupMembersRequest(c.Server, groupUuid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteUserGroupMember(ctx context.Context, groupUuid openapi_types.UUID, userUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteUserGroupMemberRequest(c.Server, groupUuid, userUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetUsers(ctx context.Context, params *GetUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUsersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUsersWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUsersRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUsers(ctx context.Context, body PostUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUsersRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUsersImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUsersImportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostUsersImport(ctx context.Context, body PostUsersImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostUsersImportRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -836,6 +1439,62 @@ func NewGetAuthMeRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCandidacyLogoRequest generates requests for GetCandidacyLogo
+func NewGetCandidacyLogoRequest(server string, candidacyUuid openapi_types.UUID, params *GetCandidacyLogoParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "candidacyUuid", runtime.ParamLocationPath, candidacyUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/candidacies/%s/logo", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.V != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "v", runtime.ParamLocationQuery, *params.V); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -1291,6 +1950,223 @@ func NewPostElectionCandidacyRequestWithBody(server string, electionUuid openapi
 	return req, nil
 }
 
+// NewPostElectionManualCandidacyRequest calls the generic PostElectionManualCandidacy builder with application/json body
+func NewPostElectionManualCandidacyRequest(server string, electionUuid openapi_types.UUID, body PostElectionManualCandidacyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostElectionManualCandidacyRequestWithBody(server, electionUuid, "application/json", bodyReader)
+}
+
+// NewPostElectionManualCandidacyRequestWithBody generates requests for PostElectionManualCandidacy with any type of body
+func NewPostElectionManualCandidacyRequestWithBody(server string, electionUuid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "electionUuid", runtime.ParamLocationPath, electionUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/elections/%s/candidacies/manual", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteElectionCandidacyRequest generates requests for DeleteElectionCandidacy
+func NewDeleteElectionCandidacyRequest(server string, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "electionUuid", runtime.ParamLocationPath, electionUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "candidacyUuid", runtime.ParamLocationPath, candidacyUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/elections/%s/candidacies/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteCandidacyLogoRequest generates requests for DeleteCandidacyLogo
+func NewDeleteCandidacyLogoRequest(server string, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "electionUuid", runtime.ParamLocationPath, electionUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "candidacyUuid", runtime.ParamLocationPath, candidacyUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/elections/%s/candidacies/%s/logo", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutCandidacyLogoRequest calls the generic PutCandidacyLogo builder with application/json body
+func NewPutCandidacyLogoRequest(server string, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, body PutCandidacyLogoJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutCandidacyLogoRequestWithBody(server, electionUuid, candidacyUuid, "application/json", bodyReader)
+}
+
+// NewPutCandidacyLogoRequestWithBody generates requests for PutCandidacyLogo with any type of body
+func NewPutCandidacyLogoRequestWithBody(server string, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "electionUuid", runtime.ParamLocationPath, electionUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "candidacyUuid", runtime.ParamLocationPath, candidacyUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/elections/%s/candidacies/%s/logo", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetElectionEligibilityRequest generates requests for GetElectionEligibility
+func NewGetElectionEligibilityRequest(server string, electionUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "electionUuid", runtime.ParamLocationPath, electionUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/elections/%s/eligibility", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetElectionLiveRequest generates requests for GetElectionLive
 func NewGetElectionLiveRequest(server string, electionUuid openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -1514,6 +2390,565 @@ func NewGetHealthRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetUserGroupsRequest generates requests for GetUserGroups
+func NewGetUserGroupsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostUserGroupsRequest calls the generic PostUserGroups builder with application/json body
+func NewPostUserGroupsRequest(server string, body PostUserGroupsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostUserGroupsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostUserGroupsRequestWithBody generates requests for PostUserGroups with any type of body
+func NewPostUserGroupsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostUserGroupsImportRequest calls the generic PostUserGroupsImport builder with application/json body
+func NewPostUserGroupsImportRequest(server string, body PostUserGroupsImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostUserGroupsImportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostUserGroupsImportRequestWithBody generates requests for PostUserGroupsImport with any type of body
+func NewPostUserGroupsImportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/import")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteUserGroupRequest generates requests for DeleteUserGroup
+func NewDeleteUserGroupRequest(server string, groupUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "groupUuid", runtime.ParamLocationPath, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUserGroupRequest generates requests for GetUserGroup
+func NewGetUserGroupRequest(server string, groupUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "groupUuid", runtime.ParamLocationPath, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutUserGroupRequest calls the generic PutUserGroup builder with application/json body
+func NewPutUserGroupRequest(server string, groupUuid openapi_types.UUID, body PutUserGroupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutUserGroupRequestWithBody(server, groupUuid, "application/json", bodyReader)
+}
+
+// NewPutUserGroupRequestWithBody generates requests for PutUserGroup with any type of body
+func NewPutUserGroupRequestWithBody(server string, groupUuid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "groupUuid", runtime.ParamLocationPath, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetUserGroupMembersRequest generates requests for GetUserGroupMembers
+func NewGetUserGroupMembersRequest(server string, groupUuid openapi_types.UUID, params *GetUserGroupMembersParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "groupUuid", runtime.ParamLocationPath, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/%s/members", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Query != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "query", runtime.ParamLocationQuery, *params.Query); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "offset", runtime.ParamLocationQuery, *params.Offset); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostUserGroupMembersRequest calls the generic PostUserGroupMembers builder with application/json body
+func NewPostUserGroupMembersRequest(server string, groupUuid openapi_types.UUID, body PostUserGroupMembersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostUserGroupMembersRequestWithBody(server, groupUuid, "application/json", bodyReader)
+}
+
+// NewPostUserGroupMembersRequestWithBody generates requests for PostUserGroupMembers with any type of body
+func NewPostUserGroupMembersRequestWithBody(server string, groupUuid openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "groupUuid", runtime.ParamLocationPath, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/%s/members", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteUserGroupMemberRequest generates requests for DeleteUserGroupMember
+func NewDeleteUserGroupMemberRequest(server string, groupUuid openapi_types.UUID, userUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "groupUuid", runtime.ParamLocationPath, groupUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "userUuid", runtime.ParamLocationPath, userUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/user-groups/%s/members/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUsersRequest generates requests for GetUsers
+func NewGetUsersRequest(server string, params *GetUsersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Query != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "query", runtime.ParamLocationQuery, *params.Query); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "offset", runtime.ParamLocationQuery, *params.Offset); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostUsersRequest calls the generic PostUsers builder with application/json body
+func NewPostUsersRequest(server string, body PostUsersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostUsersRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostUsersRequestWithBody generates requests for PostUsers with any type of body
+func NewPostUsersRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostUsersImportRequest calls the generic PostUsersImport builder with application/json body
+func NewPostUsersImportRequest(server string, body PostUsersImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostUsersImportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostUsersImportRequestWithBody generates requests for PostUsersImport with any type of body
+func NewPostUsersImportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/import")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -1569,6 +3004,9 @@ type ClientWithResponsesInterface interface {
 	// GetAuthMeWithResponse request
 	GetAuthMeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuthMeResponse, error)
 
+	// GetCandidacyLogoWithResponse request
+	GetCandidacyLogoWithResponse(ctx context.Context, candidacyUuid openapi_types.UUID, params *GetCandidacyLogoParams, reqEditors ...RequestEditorFn) (*GetCandidacyLogoResponse, error)
+
 	// GetElectionGroupsWithResponse request
 	GetElectionGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetElectionGroupsResponse, error)
 
@@ -1615,6 +3053,25 @@ type ClientWithResponsesInterface interface {
 
 	PostElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*PostElectionCandidacyResponse, error)
 
+	// PostElectionManualCandidacyWithBodyWithResponse request with any body
+	PostElectionManualCandidacyWithBodyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostElectionManualCandidacyResponse, error)
+
+	PostElectionManualCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionManualCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*PostElectionManualCandidacyResponse, error)
+
+	// DeleteElectionCandidacyWithResponse request
+	DeleteElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteElectionCandidacyResponse, error)
+
+	// DeleteCandidacyLogoWithResponse request
+	DeleteCandidacyLogoWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteCandidacyLogoResponse, error)
+
+	// PutCandidacyLogoWithBodyWithResponse request with any body
+	PutCandidacyLogoWithBodyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCandidacyLogoResponse, error)
+
+	PutCandidacyLogoWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, body PutCandidacyLogoJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCandidacyLogoResponse, error)
+
+	// GetElectionEligibilityWithResponse request
+	GetElectionEligibilityWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetElectionEligibilityResponse, error)
+
 	// GetElectionLiveWithResponse request
 	GetElectionLiveWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetElectionLiveResponse, error)
 
@@ -1636,6 +3093,54 @@ type ClientWithResponsesInterface interface {
 
 	// GetHealthWithResponse request
 	GetHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthResponse, error)
+
+	// GetUserGroupsWithResponse request
+	GetUserGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUserGroupsResponse, error)
+
+	// PostUserGroupsWithBodyWithResponse request with any body
+	PostUserGroupsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUserGroupsResponse, error)
+
+	PostUserGroupsWithResponse(ctx context.Context, body PostUserGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUserGroupsResponse, error)
+
+	// PostUserGroupsImportWithBodyWithResponse request with any body
+	PostUserGroupsImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUserGroupsImportResponse, error)
+
+	PostUserGroupsImportWithResponse(ctx context.Context, body PostUserGroupsImportJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUserGroupsImportResponse, error)
+
+	// DeleteUserGroupWithResponse request
+	DeleteUserGroupWithResponse(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteUserGroupResponse, error)
+
+	// GetUserGroupWithResponse request
+	GetUserGroupWithResponse(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetUserGroupResponse, error)
+
+	// PutUserGroupWithBodyWithResponse request with any body
+	PutUserGroupWithBodyWithResponse(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUserGroupResponse, error)
+
+	PutUserGroupWithResponse(ctx context.Context, groupUuid openapi_types.UUID, body PutUserGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUserGroupResponse, error)
+
+	// GetUserGroupMembersWithResponse request
+	GetUserGroupMembersWithResponse(ctx context.Context, groupUuid openapi_types.UUID, params *GetUserGroupMembersParams, reqEditors ...RequestEditorFn) (*GetUserGroupMembersResponse, error)
+
+	// PostUserGroupMembersWithBodyWithResponse request with any body
+	PostUserGroupMembersWithBodyWithResponse(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUserGroupMembersResponse, error)
+
+	PostUserGroupMembersWithResponse(ctx context.Context, groupUuid openapi_types.UUID, body PostUserGroupMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUserGroupMembersResponse, error)
+
+	// DeleteUserGroupMemberWithResponse request
+	DeleteUserGroupMemberWithResponse(ctx context.Context, groupUuid openapi_types.UUID, userUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteUserGroupMemberResponse, error)
+
+	// GetUsersWithResponse request
+	GetUsersWithResponse(ctx context.Context, params *GetUsersParams, reqEditors ...RequestEditorFn) (*GetUsersResponse, error)
+
+	// PostUsersWithBodyWithResponse request with any body
+	PostUsersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUsersResponse, error)
+
+	PostUsersWithResponse(ctx context.Context, body PostUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUsersResponse, error)
+
+	// PostUsersImportWithBodyWithResponse request with any body
+	PostUsersImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUsersImportResponse, error)
+
+	PostUsersImportWithResponse(ctx context.Context, body PostUsersImportJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUsersImportResponse, error)
 }
 
 type GetAuthCallbackResponse struct {
@@ -1722,6 +3227,28 @@ func (r GetAuthMeResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetAuthMeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetCandidacyLogoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON404      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCandidacyLogoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCandidacyLogoResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -1996,6 +3523,7 @@ type PostElectionCandidacyResponse struct {
 	JSON201      *Candidacy
 	JSON400      *Error
 	JSON401      *Error
+	JSON403      *Error
 	JSON404      *Error
 }
 
@@ -2009,6 +3537,135 @@ func (r PostElectionCandidacyResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PostElectionCandidacyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostElectionManualCandidacyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *Candidacy
+	JSON400      *Error
+	JSON401      *Error
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostElectionManualCandidacyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostElectionManualCandidacyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteElectionCandidacyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *Error
+	JSON401      *Error
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteElectionCandidacyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteElectionCandidacyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteCandidacyLogoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *Error
+	JSON401      *Error
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteCandidacyLogoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteCandidacyLogoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PutCandidacyLogoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *Error
+	JSON401      *Error
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCandidacyLogoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCandidacyLogoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetElectionEligibilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ElectionEligibility
+	JSON401      *Error
+	JSON404      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetElectionEligibilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetElectionEligibilityResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -2119,6 +3776,7 @@ type PostElectionVoteResponse struct {
 	HTTPResponse *http.Response
 	JSON400      *Error
 	JSON401      *Error
+	JSON403      *Error
 	JSON404      *Error
 	JSON409      *Error
 }
@@ -2164,6 +3822,305 @@ func (r GetHealthResponse) StatusCode() int {
 	return 0
 }
 
+type GetUserGroupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		Groups *[]UserGroup `json:"groups,omitempty"`
+	}
+	JSON403 *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserGroupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserGroupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostUserGroupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *UserGroup
+	JSON400      *Error
+	JSON403      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostUserGroupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostUserGroupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostUserGroupsImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ImportUserGroupResponse
+	JSON400      *Error
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostUserGroupsImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostUserGroupsImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteUserGroupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUserGroupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUserGroupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetUserGroupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UserGroup
+	JSON403      *Error
+	JSON404      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserGroupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserGroupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PutUserGroupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UserGroup
+	JSON400      *Error
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PutUserGroupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutUserGroupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetUserGroupMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		Members *[]UserGroupMember `json:"members,omitempty"`
+		Total   *int64             `json:"total,omitempty"`
+	}
+	JSON403 *Error
+	JSON404 *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserGroupMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserGroupMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostUserGroupMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UserImportReport
+	JSON400      *Error
+	JSON403      *Error
+	JSON404      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostUserGroupMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostUserGroupMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteUserGroupMemberResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON403      *Error
+	JSON404      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteUserGroupMemberResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteUserGroupMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetUsersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		Total *int64  `json:"total,omitempty"`
+		Users *[]User `json:"users,omitempty"`
+	}
+	JSON403 *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUsersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUsersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostUsersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *CreateUserResponse
+	JSON400      *Error
+	JSON403      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostUsersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostUsersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostUsersImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UserImportReport
+	JSON400      *Error
+	JSON403      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostUsersImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostUsersImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 // GetAuthCallbackWithResponse request returning *GetAuthCallbackResponse
 func (c *ClientWithResponses) GetAuthCallbackWithResponse(ctx context.Context, params *GetAuthCallbackParams, reqEditors ...RequestEditorFn) (*GetAuthCallbackResponse, error) {
 	rsp, err := c.GetAuthCallback(ctx, params, reqEditors...)
@@ -2198,6 +4155,15 @@ func (c *ClientWithResponses) GetAuthMeWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetAuthMeResponse(rsp)
+}
+
+// GetCandidacyLogoWithResponse request returning *GetCandidacyLogoResponse
+func (c *ClientWithResponses) GetCandidacyLogoWithResponse(ctx context.Context, candidacyUuid openapi_types.UUID, params *GetCandidacyLogoParams, reqEditors ...RequestEditorFn) (*GetCandidacyLogoResponse, error) {
+	rsp, err := c.GetCandidacyLogo(ctx, candidacyUuid, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCandidacyLogoResponse(rsp)
 }
 
 // GetElectionGroupsWithResponse request returning *GetElectionGroupsResponse
@@ -2348,6 +4314,67 @@ func (c *ClientWithResponses) PostElectionCandidacyWithResponse(ctx context.Cont
 	return ParsePostElectionCandidacyResponse(rsp)
 }
 
+// PostElectionManualCandidacyWithBodyWithResponse request with arbitrary body returning *PostElectionManualCandidacyResponse
+func (c *ClientWithResponses) PostElectionManualCandidacyWithBodyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostElectionManualCandidacyResponse, error) {
+	rsp, err := c.PostElectionManualCandidacyWithBody(ctx, electionUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostElectionManualCandidacyResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostElectionManualCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, body PostElectionManualCandidacyJSONRequestBody, reqEditors ...RequestEditorFn) (*PostElectionManualCandidacyResponse, error) {
+	rsp, err := c.PostElectionManualCandidacy(ctx, electionUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostElectionManualCandidacyResponse(rsp)
+}
+
+// DeleteElectionCandidacyWithResponse request returning *DeleteElectionCandidacyResponse
+func (c *ClientWithResponses) DeleteElectionCandidacyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteElectionCandidacyResponse, error) {
+	rsp, err := c.DeleteElectionCandidacy(ctx, electionUuid, candidacyUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteElectionCandidacyResponse(rsp)
+}
+
+// DeleteCandidacyLogoWithResponse request returning *DeleteCandidacyLogoResponse
+func (c *ClientWithResponses) DeleteCandidacyLogoWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteCandidacyLogoResponse, error) {
+	rsp, err := c.DeleteCandidacyLogo(ctx, electionUuid, candidacyUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteCandidacyLogoResponse(rsp)
+}
+
+// PutCandidacyLogoWithBodyWithResponse request with arbitrary body returning *PutCandidacyLogoResponse
+func (c *ClientWithResponses) PutCandidacyLogoWithBodyWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCandidacyLogoResponse, error) {
+	rsp, err := c.PutCandidacyLogoWithBody(ctx, electionUuid, candidacyUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCandidacyLogoResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutCandidacyLogoWithResponse(ctx context.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID, body PutCandidacyLogoJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCandidacyLogoResponse, error) {
+	rsp, err := c.PutCandidacyLogo(ctx, electionUuid, candidacyUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCandidacyLogoResponse(rsp)
+}
+
+// GetElectionEligibilityWithResponse request returning *GetElectionEligibilityResponse
+func (c *ClientWithResponses) GetElectionEligibilityWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetElectionEligibilityResponse, error) {
+	rsp, err := c.GetElectionEligibility(ctx, electionUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetElectionEligibilityResponse(rsp)
+}
+
 // GetElectionLiveWithResponse request returning *GetElectionLiveResponse
 func (c *ClientWithResponses) GetElectionLiveWithResponse(ctx context.Context, electionUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetElectionLiveResponse, error) {
 	rsp, err := c.GetElectionLive(ctx, electionUuid, reqEditors...)
@@ -2416,6 +4443,162 @@ func (c *ClientWithResponses) GetHealthWithResponse(ctx context.Context, reqEdit
 		return nil, err
 	}
 	return ParseGetHealthResponse(rsp)
+}
+
+// GetUserGroupsWithResponse request returning *GetUserGroupsResponse
+func (c *ClientWithResponses) GetUserGroupsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUserGroupsResponse, error) {
+	rsp, err := c.GetUserGroups(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserGroupsResponse(rsp)
+}
+
+// PostUserGroupsWithBodyWithResponse request with arbitrary body returning *PostUserGroupsResponse
+func (c *ClientWithResponses) PostUserGroupsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUserGroupsResponse, error) {
+	rsp, err := c.PostUserGroupsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserGroupsResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostUserGroupsWithResponse(ctx context.Context, body PostUserGroupsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUserGroupsResponse, error) {
+	rsp, err := c.PostUserGroups(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserGroupsResponse(rsp)
+}
+
+// PostUserGroupsImportWithBodyWithResponse request with arbitrary body returning *PostUserGroupsImportResponse
+func (c *ClientWithResponses) PostUserGroupsImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUserGroupsImportResponse, error) {
+	rsp, err := c.PostUserGroupsImportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserGroupsImportResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostUserGroupsImportWithResponse(ctx context.Context, body PostUserGroupsImportJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUserGroupsImportResponse, error) {
+	rsp, err := c.PostUserGroupsImport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserGroupsImportResponse(rsp)
+}
+
+// DeleteUserGroupWithResponse request returning *DeleteUserGroupResponse
+func (c *ClientWithResponses) DeleteUserGroupWithResponse(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteUserGroupResponse, error) {
+	rsp, err := c.DeleteUserGroup(ctx, groupUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUserGroupResponse(rsp)
+}
+
+// GetUserGroupWithResponse request returning *GetUserGroupResponse
+func (c *ClientWithResponses) GetUserGroupWithResponse(ctx context.Context, groupUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetUserGroupResponse, error) {
+	rsp, err := c.GetUserGroup(ctx, groupUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserGroupResponse(rsp)
+}
+
+// PutUserGroupWithBodyWithResponse request with arbitrary body returning *PutUserGroupResponse
+func (c *ClientWithResponses) PutUserGroupWithBodyWithResponse(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutUserGroupResponse, error) {
+	rsp, err := c.PutUserGroupWithBody(ctx, groupUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUserGroupResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutUserGroupWithResponse(ctx context.Context, groupUuid openapi_types.UUID, body PutUserGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*PutUserGroupResponse, error) {
+	rsp, err := c.PutUserGroup(ctx, groupUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutUserGroupResponse(rsp)
+}
+
+// GetUserGroupMembersWithResponse request returning *GetUserGroupMembersResponse
+func (c *ClientWithResponses) GetUserGroupMembersWithResponse(ctx context.Context, groupUuid openapi_types.UUID, params *GetUserGroupMembersParams, reqEditors ...RequestEditorFn) (*GetUserGroupMembersResponse, error) {
+	rsp, err := c.GetUserGroupMembers(ctx, groupUuid, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserGroupMembersResponse(rsp)
+}
+
+// PostUserGroupMembersWithBodyWithResponse request with arbitrary body returning *PostUserGroupMembersResponse
+func (c *ClientWithResponses) PostUserGroupMembersWithBodyWithResponse(ctx context.Context, groupUuid openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUserGroupMembersResponse, error) {
+	rsp, err := c.PostUserGroupMembersWithBody(ctx, groupUuid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserGroupMembersResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostUserGroupMembersWithResponse(ctx context.Context, groupUuid openapi_types.UUID, body PostUserGroupMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUserGroupMembersResponse, error) {
+	rsp, err := c.PostUserGroupMembers(ctx, groupUuid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUserGroupMembersResponse(rsp)
+}
+
+// DeleteUserGroupMemberWithResponse request returning *DeleteUserGroupMemberResponse
+func (c *ClientWithResponses) DeleteUserGroupMemberWithResponse(ctx context.Context, groupUuid openapi_types.UUID, userUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteUserGroupMemberResponse, error) {
+	rsp, err := c.DeleteUserGroupMember(ctx, groupUuid, userUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteUserGroupMemberResponse(rsp)
+}
+
+// GetUsersWithResponse request returning *GetUsersResponse
+func (c *ClientWithResponses) GetUsersWithResponse(ctx context.Context, params *GetUsersParams, reqEditors ...RequestEditorFn) (*GetUsersResponse, error) {
+	rsp, err := c.GetUsers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUsersResponse(rsp)
+}
+
+// PostUsersWithBodyWithResponse request with arbitrary body returning *PostUsersResponse
+func (c *ClientWithResponses) PostUsersWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUsersResponse, error) {
+	rsp, err := c.PostUsersWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUsersResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostUsersWithResponse(ctx context.Context, body PostUsersJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUsersResponse, error) {
+	rsp, err := c.PostUsers(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUsersResponse(rsp)
+}
+
+// PostUsersImportWithBodyWithResponse request with arbitrary body returning *PostUsersImportResponse
+func (c *ClientWithResponses) PostUsersImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUsersImportResponse, error) {
+	rsp, err := c.PostUsersImportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUsersImportResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostUsersImportWithResponse(ctx context.Context, body PostUsersImportJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUsersImportResponse, error) {
+	rsp, err := c.PostUsersImport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostUsersImportResponse(rsp)
 }
 
 // ParseGetAuthCallbackResponse parses an HTTP response from a GetAuthCallbackWithResponse call
@@ -2530,6 +4713,32 @@ func ParseGetAuthMeResponse(rsp *http.Response) (*GetAuthMeResponse, error) {
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCandidacyLogoResponse parses an HTTP response from a GetCandidacyLogoWithResponse call
+func ParseGetCandidacyLogoResponse(rsp *http.Response) (*GetCandidacyLogoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCandidacyLogoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
@@ -2961,6 +5170,276 @@ func ParsePostElectionCandidacyResponse(rsp *http.Response) (*PostElectionCandid
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostElectionManualCandidacyResponse parses an HTTP response from a PostElectionManualCandidacyWithResponse call
+func ParsePostElectionManualCandidacyResponse(rsp *http.Response) (*PostElectionManualCandidacyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostElectionManualCandidacyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Candidacy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteElectionCandidacyResponse parses an HTTP response from a DeleteElectionCandidacyWithResponse call
+func ParseDeleteElectionCandidacyResponse(rsp *http.Response) (*DeleteElectionCandidacyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteElectionCandidacyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteCandidacyLogoResponse parses an HTTP response from a DeleteCandidacyLogoWithResponse call
+func ParseDeleteCandidacyLogoResponse(rsp *http.Response) (*DeleteCandidacyLogoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteCandidacyLogoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCandidacyLogoResponse parses an HTTP response from a PutCandidacyLogoWithResponse call
+func ParsePutCandidacyLogoResponse(rsp *http.Response) (*PutCandidacyLogoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCandidacyLogoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetElectionEligibilityResponse parses an HTTP response from a GetElectionEligibilityWithResponse call
+func ParseGetElectionEligibilityResponse(rsp *http.Response) (*GetElectionEligibilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetElectionEligibilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ElectionEligibility
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -3164,6 +5643,13 @@ func ParsePostElectionVoteResponse(rsp *http.Response) (*PostElectionVoteRespons
 		}
 		response.JSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -3212,6 +5698,515 @@ func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 	return response, nil
 }
 
+// ParseGetUserGroupsResponse parses an HTTP response from a GetUserGroupsWithResponse call
+func ParseGetUserGroupsResponse(rsp *http.Response) (*GetUserGroupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserGroupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Groups *[]UserGroup `json:"groups,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostUserGroupsResponse parses an HTTP response from a PostUserGroupsWithResponse call
+func ParsePostUserGroupsResponse(rsp *http.Response) (*PostUserGroupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostUserGroupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest UserGroup
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostUserGroupsImportResponse parses an HTTP response from a PostUserGroupsImportWithResponse call
+func ParsePostUserGroupsImportResponse(rsp *http.Response) (*PostUserGroupsImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostUserGroupsImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportUserGroupResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUserGroupResponse parses an HTTP response from a DeleteUserGroupWithResponse call
+func ParseDeleteUserGroupResponse(rsp *http.Response) (*DeleteUserGroupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUserGroupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUserGroupResponse parses an HTTP response from a GetUserGroupWithResponse call
+func ParseGetUserGroupResponse(rsp *http.Response) (*GetUserGroupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserGroupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserGroup
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutUserGroupResponse parses an HTTP response from a PutUserGroupWithResponse call
+func ParsePutUserGroupResponse(rsp *http.Response) (*PutUserGroupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutUserGroupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserGroup
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUserGroupMembersResponse parses an HTTP response from a GetUserGroupMembersWithResponse call
+func ParseGetUserGroupMembersResponse(rsp *http.Response) (*GetUserGroupMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserGroupMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Members *[]UserGroupMember `json:"members,omitempty"`
+			Total   *int64             `json:"total,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostUserGroupMembersResponse parses an HTTP response from a PostUserGroupMembersWithResponse call
+func ParsePostUserGroupMembersResponse(rsp *http.Response) (*PostUserGroupMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostUserGroupMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserImportReport
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteUserGroupMemberResponse parses an HTTP response from a DeleteUserGroupMemberWithResponse call
+func ParseDeleteUserGroupMemberResponse(rsp *http.Response) (*DeleteUserGroupMemberResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteUserGroupMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUsersResponse parses an HTTP response from a GetUsersWithResponse call
+func ParseGetUsersResponse(rsp *http.Response) (*GetUsersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUsersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Total *int64  `json:"total,omitempty"`
+			Users *[]User `json:"users,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostUsersResponse parses an HTTP response from a PostUsersWithResponse call
+func ParsePostUsersResponse(rsp *http.Response) (*PostUsersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostUsersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CreateUserResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostUsersImportResponse parses an HTTP response from a PostUsersImportWithResponse call
+func ParsePostUsersImportResponse(rsp *http.Response) (*PostUsersImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostUsersImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserImportReport
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// OAuth2 callback from Google
@@ -3226,6 +6221,9 @@ type ServerInterface interface {
 	// Get current user profile
 	// (GET /auth/me)
 	GetAuthMe(ctx echo.Context) error
+	// Get a candidate logo (public)
+	// (GET /candidacies/{candidacyUuid}/logo)
+	GetCandidacyLogo(ctx echo.Context, candidacyUuid openapi_types.UUID, params GetCandidacyLogoParams) error
 	// List all election groups
 	// (GET /election-groups)
 	GetElectionGroups(ctx echo.Context) error
@@ -3262,6 +6260,21 @@ type ServerInterface interface {
 	// Submit candidacy for an election (authenticated user)
 	// (POST /elections/{electionUuid}/candidacies)
 	PostElectionCandidacy(ctx echo.Context, electionUuid openapi_types.UUID) error
+	// Add a manually created candidate (admin or election creator)
+	// (POST /elections/{electionUuid}/candidacies/manual)
+	PostElectionManualCandidacy(ctx echo.Context, electionUuid openapi_types.UUID) error
+	// Remove a manually created candidate (admin or election creator)
+	// (DELETE /elections/{electionUuid}/candidacies/{candidacyUuid})
+	DeleteElectionCandidacy(ctx echo.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) error
+	// Remove a candidate logo (admin or election creator)
+	// (DELETE /elections/{electionUuid}/candidacies/{candidacyUuid}/logo)
+	DeleteCandidacyLogo(ctx echo.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) error
+	// Set or replace a candidate logo (admin or election creator)
+	// (PUT /elections/{electionUuid}/candidacies/{candidacyUuid}/logo)
+	PutCandidacyLogo(ctx echo.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) error
+	// Get the current user's voting and candidacy eligibility
+	// (GET /elections/{electionUuid}/eligibility)
+	GetElectionEligibility(ctx echo.Context, electionUuid openapi_types.UUID) error
 	// Get live election results (if enabled)
 	// (GET /elections/{electionUuid}/live)
 	GetElectionLive(ctx echo.Context, electionUuid openapi_types.UUID) error
@@ -3280,6 +6293,42 @@ type ServerInterface interface {
 	// Health check endpoint
 	// (GET /health)
 	GetHealth(ctx echo.Context) error
+	// List all user groups (admin only)
+	// (GET /user-groups)
+	GetUserGroups(ctx echo.Context) error
+	// Create an empty user group (admin only)
+	// (POST /user-groups)
+	PostUserGroups(ctx echo.Context) error
+	// Create a group from a CSV or add CSV members to an existing group (admin only)
+	// (POST /user-groups/import)
+	PostUserGroupsImport(ctx echo.Context) error
+	// Delete a user group (admin only)
+	// (DELETE /user-groups/{groupUuid})
+	DeleteUserGroup(ctx echo.Context, groupUuid openapi_types.UUID) error
+	// Get a user group (admin only)
+	// (GET /user-groups/{groupUuid})
+	GetUserGroup(ctx echo.Context, groupUuid openapi_types.UUID) error
+	// Update a user group (admin only)
+	// (PUT /user-groups/{groupUuid})
+	PutUserGroup(ctx echo.Context, groupUuid openapi_types.UUID) error
+	// List members of a user group (admin only)
+	// (GET /user-groups/{groupUuid}/members)
+	GetUserGroupMembers(ctx echo.Context, groupUuid openapi_types.UUID, params GetUserGroupMembersParams) error
+	// Add members to a user group (admin only)
+	// (POST /user-groups/{groupUuid}/members)
+	PostUserGroupMembers(ctx echo.Context, groupUuid openapi_types.UUID) error
+	// Remove a member from a user group (admin only)
+	// (DELETE /user-groups/{groupUuid}/members/{userUuid})
+	DeleteUserGroupMember(ctx echo.Context, groupUuid openapi_types.UUID, userUuid openapi_types.UUID) error
+	// List and search accounts (admin only)
+	// (GET /users)
+	GetUsers(ctx echo.Context, params GetUsersParams) error
+	// Pre-create an account from an email address (admin only)
+	// (POST /users)
+	PostUsers(ctx echo.Context) error
+	// Pre-create accounts from a CSV (admin only)
+	// (POST /users/import)
+	PostUsersImport(ctx echo.Context) error
 }
 
 // ServerInterfaceWrapper converts echo contexts to parameters.
@@ -3354,6 +6403,31 @@ func (w *ServerInterfaceWrapper) GetAuthMe(ctx echo.Context) error {
 
 	// Invoke the callback with all the unmarshaled arguments
 	err = w.Handler.GetAuthMe(ctx)
+	return err
+}
+
+// GetCandidacyLogo converts echo context to params.
+func (w *ServerInterfaceWrapper) GetCandidacyLogo(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "candidacyUuid" -------------
+	var candidacyUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "candidacyUuid", ctx.Param("candidacyUuid"), &candidacyUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter candidacyUuid: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCandidacyLogoParams
+	// ------------- Optional query parameter "v" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "v", ctx.QueryParams(), &params.V)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter v: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetCandidacyLogo(ctx, candidacyUuid, params)
 	return err
 }
 
@@ -3535,6 +6609,120 @@ func (w *ServerInterfaceWrapper) PostElectionCandidacy(ctx echo.Context) error {
 	return err
 }
 
+// PostElectionManualCandidacy converts echo context to params.
+func (w *ServerInterfaceWrapper) PostElectionManualCandidacy(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "electionUuid" -------------
+	var electionUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionUuid", ctx.Param("electionUuid"), &electionUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter electionUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostElectionManualCandidacy(ctx, electionUuid)
+	return err
+}
+
+// DeleteElectionCandidacy converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteElectionCandidacy(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "electionUuid" -------------
+	var electionUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionUuid", ctx.Param("electionUuid"), &electionUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter electionUuid: %s", err))
+	}
+
+	// ------------- Path parameter "candidacyUuid" -------------
+	var candidacyUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "candidacyUuid", ctx.Param("candidacyUuid"), &candidacyUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter candidacyUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteElectionCandidacy(ctx, electionUuid, candidacyUuid)
+	return err
+}
+
+// DeleteCandidacyLogo converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteCandidacyLogo(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "electionUuid" -------------
+	var electionUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionUuid", ctx.Param("electionUuid"), &electionUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter electionUuid: %s", err))
+	}
+
+	// ------------- Path parameter "candidacyUuid" -------------
+	var candidacyUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "candidacyUuid", ctx.Param("candidacyUuid"), &candidacyUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter candidacyUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteCandidacyLogo(ctx, electionUuid, candidacyUuid)
+	return err
+}
+
+// PutCandidacyLogo converts echo context to params.
+func (w *ServerInterfaceWrapper) PutCandidacyLogo(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "electionUuid" -------------
+	var electionUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionUuid", ctx.Param("electionUuid"), &electionUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter electionUuid: %s", err))
+	}
+
+	// ------------- Path parameter "candidacyUuid" -------------
+	var candidacyUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "candidacyUuid", ctx.Param("candidacyUuid"), &candidacyUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter candidacyUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PutCandidacyLogo(ctx, electionUuid, candidacyUuid)
+	return err
+}
+
+// GetElectionEligibility converts echo context to params.
+func (w *ServerInterfaceWrapper) GetElectionEligibility(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "electionUuid" -------------
+	var electionUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "electionUuid", ctx.Param("electionUuid"), &electionUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter electionUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetElectionEligibility(ctx, electionUuid)
+	return err
+}
+
 // GetElectionLive converts echo context to params.
 func (w *ServerInterfaceWrapper) GetElectionLive(ctx echo.Context) error {
 	var err error
@@ -3632,6 +6820,234 @@ func (w *ServerInterfaceWrapper) GetHealth(ctx echo.Context) error {
 	return err
 }
 
+// GetUserGroups converts echo context to params.
+func (w *ServerInterfaceWrapper) GetUserGroups(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetUserGroups(ctx)
+	return err
+}
+
+// PostUserGroups converts echo context to params.
+func (w *ServerInterfaceWrapper) PostUserGroups(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostUserGroups(ctx)
+	return err
+}
+
+// PostUserGroupsImport converts echo context to params.
+func (w *ServerInterfaceWrapper) PostUserGroupsImport(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostUserGroupsImport(ctx)
+	return err
+}
+
+// DeleteUserGroup converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteUserGroup(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "groupUuid" -------------
+	var groupUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupUuid", ctx.Param("groupUuid"), &groupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter groupUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteUserGroup(ctx, groupUuid)
+	return err
+}
+
+// GetUserGroup converts echo context to params.
+func (w *ServerInterfaceWrapper) GetUserGroup(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "groupUuid" -------------
+	var groupUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupUuid", ctx.Param("groupUuid"), &groupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter groupUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetUserGroup(ctx, groupUuid)
+	return err
+}
+
+// PutUserGroup converts echo context to params.
+func (w *ServerInterfaceWrapper) PutUserGroup(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "groupUuid" -------------
+	var groupUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupUuid", ctx.Param("groupUuid"), &groupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter groupUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PutUserGroup(ctx, groupUuid)
+	return err
+}
+
+// GetUserGroupMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) GetUserGroupMembers(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "groupUuid" -------------
+	var groupUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupUuid", ctx.Param("groupUuid"), &groupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter groupUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUserGroupMembersParams
+	// ------------- Optional query parameter "query" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "query", ctx.QueryParams(), &params.Query)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter query: %s", err))
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", ctx.QueryParams(), &params.Limit)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "offset", ctx.QueryParams(), &params.Offset)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter offset: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetUserGroupMembers(ctx, groupUuid, params)
+	return err
+}
+
+// PostUserGroupMembers converts echo context to params.
+func (w *ServerInterfaceWrapper) PostUserGroupMembers(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "groupUuid" -------------
+	var groupUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupUuid", ctx.Param("groupUuid"), &groupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter groupUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostUserGroupMembers(ctx, groupUuid)
+	return err
+}
+
+// DeleteUserGroupMember converts echo context to params.
+func (w *ServerInterfaceWrapper) DeleteUserGroupMember(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "groupUuid" -------------
+	var groupUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupUuid", ctx.Param("groupUuid"), &groupUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter groupUuid: %s", err))
+	}
+
+	// ------------- Path parameter "userUuid" -------------
+	var userUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userUuid", ctx.Param("userUuid"), &userUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter userUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.DeleteUserGroupMember(ctx, groupUuid, userUuid)
+	return err
+}
+
+// GetUsers converts echo context to params.
+func (w *ServerInterfaceWrapper) GetUsers(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUsersParams
+	// ------------- Optional query parameter "query" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "query", ctx.QueryParams(), &params.Query)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter query: %s", err))
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", ctx.QueryParams(), &params.Limit)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "offset", ctx.QueryParams(), &params.Offset)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter offset: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetUsers(ctx, params)
+	return err
+}
+
+// PostUsers converts echo context to params.
+func (w *ServerInterfaceWrapper) PostUsers(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostUsers(ctx)
+	return err
+}
+
+// PostUsersImport converts echo context to params.
+func (w *ServerInterfaceWrapper) PostUsersImport(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostUsersImport(ctx)
+	return err
+}
+
 // This is a simple interface which specifies echo.Route addition functions which
 // are present on both echo.Echo and echo.Group, since we want to allow using
 // either of them for path registration
@@ -3664,6 +7080,7 @@ func RegisterHandlersWithBaseURL(router EchoRouter, si ServerInterface, baseURL 
 	router.GET(baseURL+"/auth/google", wrapper.GetAuthGoogle)
 	router.GET(baseURL+"/auth/logout", wrapper.GetAuthLogout)
 	router.GET(baseURL+"/auth/me", wrapper.GetAuthMe)
+	router.GET(baseURL+"/candidacies/:candidacyUuid/logo", wrapper.GetCandidacyLogo)
 	router.GET(baseURL+"/election-groups", wrapper.GetElectionGroups)
 	router.POST(baseURL+"/election-groups", wrapper.PostElectionGroups)
 	router.DELETE(baseURL+"/election-groups/:groupUuid", wrapper.DeleteElectionGroup)
@@ -3676,12 +7093,29 @@ func RegisterHandlersWithBaseURL(router EchoRouter, si ServerInterface, baseURL 
 	router.PUT(baseURL+"/elections/:electionUuid", wrapper.PutElection)
 	router.GET(baseURL+"/elections/:electionUuid/candidacies", wrapper.GetElectionCandidacies)
 	router.POST(baseURL+"/elections/:electionUuid/candidacies", wrapper.PostElectionCandidacy)
+	router.POST(baseURL+"/elections/:electionUuid/candidacies/manual", wrapper.PostElectionManualCandidacy)
+	router.DELETE(baseURL+"/elections/:electionUuid/candidacies/:candidacyUuid", wrapper.DeleteElectionCandidacy)
+	router.DELETE(baseURL+"/elections/:electionUuid/candidacies/:candidacyUuid/logo", wrapper.DeleteCandidacyLogo)
+	router.PUT(baseURL+"/elections/:electionUuid/candidacies/:candidacyUuid/logo", wrapper.PutCandidacyLogo)
+	router.GET(baseURL+"/elections/:electionUuid/eligibility", wrapper.GetElectionEligibility)
 	router.GET(baseURL+"/elections/:electionUuid/live", wrapper.GetElectionLive)
 	router.POST(baseURL+"/elections/:electionUuid/open", wrapper.PostElectionOpen)
 	router.GET(baseURL+"/elections/:electionUuid/results", wrapper.GetElectionResults)
 	router.GET(baseURL+"/elections/:electionUuid/vote", wrapper.GetElectionVote)
 	router.POST(baseURL+"/elections/:electionUuid/vote", wrapper.PostElectionVote)
 	router.GET(baseURL+"/health", wrapper.GetHealth)
+	router.GET(baseURL+"/user-groups", wrapper.GetUserGroups)
+	router.POST(baseURL+"/user-groups", wrapper.PostUserGroups)
+	router.POST(baseURL+"/user-groups/import", wrapper.PostUserGroupsImport)
+	router.DELETE(baseURL+"/user-groups/:groupUuid", wrapper.DeleteUserGroup)
+	router.GET(baseURL+"/user-groups/:groupUuid", wrapper.GetUserGroup)
+	router.PUT(baseURL+"/user-groups/:groupUuid", wrapper.PutUserGroup)
+	router.GET(baseURL+"/user-groups/:groupUuid/members", wrapper.GetUserGroupMembers)
+	router.POST(baseURL+"/user-groups/:groupUuid/members", wrapper.PostUserGroupMembers)
+	router.DELETE(baseURL+"/user-groups/:groupUuid/members/:userUuid", wrapper.DeleteUserGroupMember)
+	router.GET(baseURL+"/users", wrapper.GetUsers)
+	router.POST(baseURL+"/users", wrapper.PostUsers)
+	router.POST(baseURL+"/users/import", wrapper.PostUsersImport)
 
 }
 
@@ -3794,6 +7228,91 @@ type GetAuthMe401JSONResponse Error
 func (response GetAuthMe401JSONResponse) VisitGetAuthMeResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetCandidacyLogoRequestObject struct {
+	CandidacyUuid openapi_types.UUID `json:"candidacyUuid"`
+	Params        GetCandidacyLogoParams
+}
+
+type GetCandidacyLogoResponseObject interface {
+	VisitGetCandidacyLogoResponse(w http.ResponseWriter) error
+}
+
+type GetCandidacyLogo200ResponseHeaders struct {
+	CacheControl string
+}
+
+type GetCandidacyLogo200ImagejpegResponse struct {
+	Body          io.Reader
+	Headers       GetCandidacyLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetCandidacyLogo200ImagejpegResponse) VisitGetCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCandidacyLogo200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetCandidacyLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetCandidacyLogo200ImagepngResponse) VisitGetCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCandidacyLogo200ImagewebpResponse struct {
+	Body          io.Reader
+	Headers       GetCandidacyLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetCandidacyLogo200ImagewebpResponse) VisitGetCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "image/webp")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCandidacyLogo404JSONResponse Error
+
+func (response GetCandidacyLogo404JSONResponse) VisitGetCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 
 	return json.NewEncoder(w).Encode(response)
 }
@@ -4169,9 +7688,303 @@ func (response PostElectionCandidacy401JSONResponse) VisitPostElectionCandidacyR
 	return json.NewEncoder(w).Encode(response)
 }
 
+type PostElectionCandidacy403JSONResponse Error
+
+func (response PostElectionCandidacy403JSONResponse) VisitPostElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type PostElectionCandidacy404JSONResponse Error
 
 func (response PostElectionCandidacy404JSONResponse) VisitPostElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionManualCandidacyRequestObject struct {
+	ElectionUuid openapi_types.UUID `json:"electionUuid"`
+	Body         *PostElectionManualCandidacyJSONRequestBody
+}
+
+type PostElectionManualCandidacyResponseObject interface {
+	VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error
+}
+
+type PostElectionManualCandidacy201JSONResponse Candidacy
+
+func (response PostElectionManualCandidacy201JSONResponse) VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionManualCandidacy400JSONResponse Error
+
+func (response PostElectionManualCandidacy400JSONResponse) VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionManualCandidacy401JSONResponse Error
+
+func (response PostElectionManualCandidacy401JSONResponse) VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionManualCandidacy403JSONResponse Error
+
+func (response PostElectionManualCandidacy403JSONResponse) VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionManualCandidacy404JSONResponse Error
+
+func (response PostElectionManualCandidacy404JSONResponse) VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostElectionManualCandidacy409JSONResponse Error
+
+func (response PostElectionManualCandidacy409JSONResponse) VisitPostElectionManualCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteElectionCandidacyRequestObject struct {
+	ElectionUuid  openapi_types.UUID `json:"electionUuid"`
+	CandidacyUuid openapi_types.UUID `json:"candidacyUuid"`
+}
+
+type DeleteElectionCandidacyResponseObject interface {
+	VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error
+}
+
+type DeleteElectionCandidacy204Response struct {
+}
+
+func (response DeleteElectionCandidacy204Response) VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteElectionCandidacy400JSONResponse Error
+
+func (response DeleteElectionCandidacy400JSONResponse) VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteElectionCandidacy401JSONResponse Error
+
+func (response DeleteElectionCandidacy401JSONResponse) VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteElectionCandidacy403JSONResponse Error
+
+func (response DeleteElectionCandidacy403JSONResponse) VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteElectionCandidacy404JSONResponse Error
+
+func (response DeleteElectionCandidacy404JSONResponse) VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteElectionCandidacy409JSONResponse Error
+
+func (response DeleteElectionCandidacy409JSONResponse) VisitDeleteElectionCandidacyResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCandidacyLogoRequestObject struct {
+	ElectionUuid  openapi_types.UUID `json:"electionUuid"`
+	CandidacyUuid openapi_types.UUID `json:"candidacyUuid"`
+}
+
+type DeleteCandidacyLogoResponseObject interface {
+	VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error
+}
+
+type DeleteCandidacyLogo204Response struct {
+}
+
+func (response DeleteCandidacyLogo204Response) VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCandidacyLogo400JSONResponse Error
+
+func (response DeleteCandidacyLogo400JSONResponse) VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCandidacyLogo401JSONResponse Error
+
+func (response DeleteCandidacyLogo401JSONResponse) VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCandidacyLogo403JSONResponse Error
+
+func (response DeleteCandidacyLogo403JSONResponse) VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCandidacyLogo404JSONResponse Error
+
+func (response DeleteCandidacyLogo404JSONResponse) VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteCandidacyLogo409JSONResponse Error
+
+func (response DeleteCandidacyLogo409JSONResponse) VisitDeleteCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutCandidacyLogoRequestObject struct {
+	ElectionUuid  openapi_types.UUID `json:"electionUuid"`
+	CandidacyUuid openapi_types.UUID `json:"candidacyUuid"`
+	Body          *PutCandidacyLogoJSONRequestBody
+}
+
+type PutCandidacyLogoResponseObject interface {
+	VisitPutCandidacyLogoResponse(w http.ResponseWriter) error
+}
+
+type PutCandidacyLogo204Response struct {
+}
+
+func (response PutCandidacyLogo204Response) VisitPutCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PutCandidacyLogo400JSONResponse Error
+
+func (response PutCandidacyLogo400JSONResponse) VisitPutCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutCandidacyLogo401JSONResponse Error
+
+func (response PutCandidacyLogo401JSONResponse) VisitPutCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutCandidacyLogo403JSONResponse Error
+
+func (response PutCandidacyLogo403JSONResponse) VisitPutCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutCandidacyLogo404JSONResponse Error
+
+func (response PutCandidacyLogo404JSONResponse) VisitPutCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutCandidacyLogo409JSONResponse Error
+
+func (response PutCandidacyLogo409JSONResponse) VisitPutCandidacyLogoResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetElectionEligibilityRequestObject struct {
+	ElectionUuid openapi_types.UUID `json:"electionUuid"`
+}
+
+type GetElectionEligibilityResponseObject interface {
+	VisitGetElectionEligibilityResponse(w http.ResponseWriter) error
+}
+
+type GetElectionEligibility200JSONResponse ElectionEligibility
+
+func (response GetElectionEligibility200JSONResponse) VisitGetElectionEligibilityResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetElectionEligibility401JSONResponse Error
+
+func (response GetElectionEligibility401JSONResponse) VisitGetElectionEligibilityResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetElectionEligibility404JSONResponse Error
+
+func (response GetElectionEligibility404JSONResponse) VisitGetElectionEligibilityResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
 
@@ -4357,6 +8170,15 @@ func (response PostElectionVote401JSONResponse) VisitPostElectionVoteResponse(w 
 	return json.NewEncoder(w).Encode(response)
 }
 
+type PostElectionVote403JSONResponse Error
+
+func (response PostElectionVote403JSONResponse) VisitPostElectionVoteResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type PostElectionVote404JSONResponse Error
 
 func (response PostElectionVote404JSONResponse) VisitPostElectionVoteResponse(w http.ResponseWriter) error {
@@ -4394,6 +8216,480 @@ func (response GetHealth200JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return json.NewEncoder(w).Encode(response)
 }
 
+type GetUserGroupsRequestObject struct {
+}
+
+type GetUserGroupsResponseObject interface {
+	VisitGetUserGroupsResponse(w http.ResponseWriter) error
+}
+
+type GetUserGroups200JSONResponse struct {
+	Groups *[]UserGroup `json:"groups,omitempty"`
+}
+
+func (response GetUserGroups200JSONResponse) VisitGetUserGroupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroups403JSONResponse Error
+
+func (response GetUserGroups403JSONResponse) VisitGetUserGroupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupsRequestObject struct {
+	Body *PostUserGroupsJSONRequestBody
+}
+
+type PostUserGroupsResponseObject interface {
+	VisitPostUserGroupsResponse(w http.ResponseWriter) error
+}
+
+type PostUserGroups201JSONResponse UserGroup
+
+func (response PostUserGroups201JSONResponse) VisitPostUserGroupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroups400JSONResponse Error
+
+func (response PostUserGroups400JSONResponse) VisitPostUserGroupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroups403JSONResponse Error
+
+func (response PostUserGroups403JSONResponse) VisitPostUserGroupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroups409JSONResponse Error
+
+func (response PostUserGroups409JSONResponse) VisitPostUserGroupsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupsImportRequestObject struct {
+	Body *PostUserGroupsImportJSONRequestBody
+}
+
+type PostUserGroupsImportResponseObject interface {
+	VisitPostUserGroupsImportResponse(w http.ResponseWriter) error
+}
+
+type PostUserGroupsImport200JSONResponse ImportUserGroupResponse
+
+func (response PostUserGroupsImport200JSONResponse) VisitPostUserGroupsImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupsImport400JSONResponse Error
+
+func (response PostUserGroupsImport400JSONResponse) VisitPostUserGroupsImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupsImport403JSONResponse Error
+
+func (response PostUserGroupsImport403JSONResponse) VisitPostUserGroupsImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupsImport404JSONResponse Error
+
+func (response PostUserGroupsImport404JSONResponse) VisitPostUserGroupsImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupsImport409JSONResponse Error
+
+func (response PostUserGroupsImport409JSONResponse) VisitPostUserGroupsImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteUserGroupRequestObject struct {
+	GroupUuid openapi_types.UUID `json:"groupUuid"`
+}
+
+type DeleteUserGroupResponseObject interface {
+	VisitDeleteUserGroupResponse(w http.ResponseWriter) error
+}
+
+type DeleteUserGroup204Response struct {
+}
+
+func (response DeleteUserGroup204Response) VisitDeleteUserGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteUserGroup403JSONResponse Error
+
+func (response DeleteUserGroup403JSONResponse) VisitDeleteUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteUserGroup404JSONResponse Error
+
+func (response DeleteUserGroup404JSONResponse) VisitDeleteUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteUserGroup409JSONResponse Error
+
+func (response DeleteUserGroup409JSONResponse) VisitDeleteUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroupRequestObject struct {
+	GroupUuid openapi_types.UUID `json:"groupUuid"`
+}
+
+type GetUserGroupResponseObject interface {
+	VisitGetUserGroupResponse(w http.ResponseWriter) error
+}
+
+type GetUserGroup200JSONResponse UserGroup
+
+func (response GetUserGroup200JSONResponse) VisitGetUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroup403JSONResponse Error
+
+func (response GetUserGroup403JSONResponse) VisitGetUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroup404JSONResponse Error
+
+func (response GetUserGroup404JSONResponse) VisitGetUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutUserGroupRequestObject struct {
+	GroupUuid openapi_types.UUID `json:"groupUuid"`
+	Body      *PutUserGroupJSONRequestBody
+}
+
+type PutUserGroupResponseObject interface {
+	VisitPutUserGroupResponse(w http.ResponseWriter) error
+}
+
+type PutUserGroup200JSONResponse UserGroup
+
+func (response PutUserGroup200JSONResponse) VisitPutUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutUserGroup400JSONResponse Error
+
+func (response PutUserGroup400JSONResponse) VisitPutUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutUserGroup403JSONResponse Error
+
+func (response PutUserGroup403JSONResponse) VisitPutUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutUserGroup404JSONResponse Error
+
+func (response PutUserGroup404JSONResponse) VisitPutUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PutUserGroup409JSONResponse Error
+
+func (response PutUserGroup409JSONResponse) VisitPutUserGroupResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroupMembersRequestObject struct {
+	GroupUuid openapi_types.UUID `json:"groupUuid"`
+	Params    GetUserGroupMembersParams
+}
+
+type GetUserGroupMembersResponseObject interface {
+	VisitGetUserGroupMembersResponse(w http.ResponseWriter) error
+}
+
+type GetUserGroupMembers200JSONResponse struct {
+	Members *[]UserGroupMember `json:"members,omitempty"`
+	Total   *int64             `json:"total,omitempty"`
+}
+
+func (response GetUserGroupMembers200JSONResponse) VisitGetUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroupMembers403JSONResponse Error
+
+func (response GetUserGroupMembers403JSONResponse) VisitGetUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUserGroupMembers404JSONResponse Error
+
+func (response GetUserGroupMembers404JSONResponse) VisitGetUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupMembersRequestObject struct {
+	GroupUuid openapi_types.UUID `json:"groupUuid"`
+	Body      *PostUserGroupMembersJSONRequestBody
+}
+
+type PostUserGroupMembersResponseObject interface {
+	VisitPostUserGroupMembersResponse(w http.ResponseWriter) error
+}
+
+type PostUserGroupMembers200JSONResponse UserImportReport
+
+func (response PostUserGroupMembers200JSONResponse) VisitPostUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupMembers400JSONResponse Error
+
+func (response PostUserGroupMembers400JSONResponse) VisitPostUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupMembers403JSONResponse Error
+
+func (response PostUserGroupMembers403JSONResponse) VisitPostUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUserGroupMembers404JSONResponse Error
+
+func (response PostUserGroupMembers404JSONResponse) VisitPostUserGroupMembersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteUserGroupMemberRequestObject struct {
+	GroupUuid openapi_types.UUID `json:"groupUuid"`
+	UserUuid  openapi_types.UUID `json:"userUuid"`
+}
+
+type DeleteUserGroupMemberResponseObject interface {
+	VisitDeleteUserGroupMemberResponse(w http.ResponseWriter) error
+}
+
+type DeleteUserGroupMember204Response struct {
+}
+
+func (response DeleteUserGroupMember204Response) VisitDeleteUserGroupMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteUserGroupMember403JSONResponse Error
+
+func (response DeleteUserGroupMember403JSONResponse) VisitDeleteUserGroupMemberResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type DeleteUserGroupMember404JSONResponse Error
+
+func (response DeleteUserGroupMember404JSONResponse) VisitDeleteUserGroupMemberResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUsersRequestObject struct {
+	Params GetUsersParams
+}
+
+type GetUsersResponseObject interface {
+	VisitGetUsersResponse(w http.ResponseWriter) error
+}
+
+type GetUsers200JSONResponse struct {
+	Total *int64  `json:"total,omitempty"`
+	Users *[]User `json:"users,omitempty"`
+}
+
+func (response GetUsers200JSONResponse) VisitGetUsersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetUsers403JSONResponse Error
+
+func (response GetUsers403JSONResponse) VisitGetUsersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUsersRequestObject struct {
+	Body *PostUsersJSONRequestBody
+}
+
+type PostUsersResponseObject interface {
+	VisitPostUsersResponse(w http.ResponseWriter) error
+}
+
+type PostUsers200JSONResponse CreateUserResponse
+
+func (response PostUsers200JSONResponse) VisitPostUsersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUsers400JSONResponse Error
+
+func (response PostUsers400JSONResponse) VisitPostUsersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUsers403JSONResponse Error
+
+func (response PostUsers403JSONResponse) VisitPostUsersResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUsersImportRequestObject struct {
+	Body *PostUsersImportJSONRequestBody
+}
+
+type PostUsersImportResponseObject interface {
+	VisitPostUsersImportResponse(w http.ResponseWriter) error
+}
+
+type PostUsersImport200JSONResponse UserImportReport
+
+func (response PostUsersImport200JSONResponse) VisitPostUsersImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUsersImport400JSONResponse Error
+
+func (response PostUsersImport400JSONResponse) VisitPostUsersImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostUsersImport403JSONResponse Error
+
+func (response PostUsersImport403JSONResponse) VisitPostUsersImportResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// OAuth2 callback from Google
@@ -4408,6 +8704,9 @@ type StrictServerInterface interface {
 	// Get current user profile
 	// (GET /auth/me)
 	GetAuthMe(ctx context.Context, request GetAuthMeRequestObject) (GetAuthMeResponseObject, error)
+	// Get a candidate logo (public)
+	// (GET /candidacies/{candidacyUuid}/logo)
+	GetCandidacyLogo(ctx context.Context, request GetCandidacyLogoRequestObject) (GetCandidacyLogoResponseObject, error)
 	// List all election groups
 	// (GET /election-groups)
 	GetElectionGroups(ctx context.Context, request GetElectionGroupsRequestObject) (GetElectionGroupsResponseObject, error)
@@ -4444,6 +8743,21 @@ type StrictServerInterface interface {
 	// Submit candidacy for an election (authenticated user)
 	// (POST /elections/{electionUuid}/candidacies)
 	PostElectionCandidacy(ctx context.Context, request PostElectionCandidacyRequestObject) (PostElectionCandidacyResponseObject, error)
+	// Add a manually created candidate (admin or election creator)
+	// (POST /elections/{electionUuid}/candidacies/manual)
+	PostElectionManualCandidacy(ctx context.Context, request PostElectionManualCandidacyRequestObject) (PostElectionManualCandidacyResponseObject, error)
+	// Remove a manually created candidate (admin or election creator)
+	// (DELETE /elections/{electionUuid}/candidacies/{candidacyUuid})
+	DeleteElectionCandidacy(ctx context.Context, request DeleteElectionCandidacyRequestObject) (DeleteElectionCandidacyResponseObject, error)
+	// Remove a candidate logo (admin or election creator)
+	// (DELETE /elections/{electionUuid}/candidacies/{candidacyUuid}/logo)
+	DeleteCandidacyLogo(ctx context.Context, request DeleteCandidacyLogoRequestObject) (DeleteCandidacyLogoResponseObject, error)
+	// Set or replace a candidate logo (admin or election creator)
+	// (PUT /elections/{electionUuid}/candidacies/{candidacyUuid}/logo)
+	PutCandidacyLogo(ctx context.Context, request PutCandidacyLogoRequestObject) (PutCandidacyLogoResponseObject, error)
+	// Get the current user's voting and candidacy eligibility
+	// (GET /elections/{electionUuid}/eligibility)
+	GetElectionEligibility(ctx context.Context, request GetElectionEligibilityRequestObject) (GetElectionEligibilityResponseObject, error)
 	// Get live election results (if enabled)
 	// (GET /elections/{electionUuid}/live)
 	GetElectionLive(ctx context.Context, request GetElectionLiveRequestObject) (GetElectionLiveResponseObject, error)
@@ -4462,6 +8776,42 @@ type StrictServerInterface interface {
 	// Health check endpoint
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// List all user groups (admin only)
+	// (GET /user-groups)
+	GetUserGroups(ctx context.Context, request GetUserGroupsRequestObject) (GetUserGroupsResponseObject, error)
+	// Create an empty user group (admin only)
+	// (POST /user-groups)
+	PostUserGroups(ctx context.Context, request PostUserGroupsRequestObject) (PostUserGroupsResponseObject, error)
+	// Create a group from a CSV or add CSV members to an existing group (admin only)
+	// (POST /user-groups/import)
+	PostUserGroupsImport(ctx context.Context, request PostUserGroupsImportRequestObject) (PostUserGroupsImportResponseObject, error)
+	// Delete a user group (admin only)
+	// (DELETE /user-groups/{groupUuid})
+	DeleteUserGroup(ctx context.Context, request DeleteUserGroupRequestObject) (DeleteUserGroupResponseObject, error)
+	// Get a user group (admin only)
+	// (GET /user-groups/{groupUuid})
+	GetUserGroup(ctx context.Context, request GetUserGroupRequestObject) (GetUserGroupResponseObject, error)
+	// Update a user group (admin only)
+	// (PUT /user-groups/{groupUuid})
+	PutUserGroup(ctx context.Context, request PutUserGroupRequestObject) (PutUserGroupResponseObject, error)
+	// List members of a user group (admin only)
+	// (GET /user-groups/{groupUuid}/members)
+	GetUserGroupMembers(ctx context.Context, request GetUserGroupMembersRequestObject) (GetUserGroupMembersResponseObject, error)
+	// Add members to a user group (admin only)
+	// (POST /user-groups/{groupUuid}/members)
+	PostUserGroupMembers(ctx context.Context, request PostUserGroupMembersRequestObject) (PostUserGroupMembersResponseObject, error)
+	// Remove a member from a user group (admin only)
+	// (DELETE /user-groups/{groupUuid}/members/{userUuid})
+	DeleteUserGroupMember(ctx context.Context, request DeleteUserGroupMemberRequestObject) (DeleteUserGroupMemberResponseObject, error)
+	// List and search accounts (admin only)
+	// (GET /users)
+	GetUsers(ctx context.Context, request GetUsersRequestObject) (GetUsersResponseObject, error)
+	// Pre-create an account from an email address (admin only)
+	// (POST /users)
+	PostUsers(ctx context.Context, request PostUsersRequestObject) (PostUsersResponseObject, error)
+	// Pre-create accounts from a CSV (admin only)
+	// (POST /users/import)
+	PostUsersImport(ctx context.Context, request PostUsersImportRequestObject) (PostUsersImportResponseObject, error)
 }
 
 type StrictHandlerFunc = strictecho.StrictEchoHandlerFunc
@@ -4564,6 +8914,32 @@ func (sh *strictHandler) GetAuthMe(ctx echo.Context) error {
 		return err
 	} else if validResponse, ok := response.(GetAuthMeResponseObject); ok {
 		return validResponse.VisitGetAuthMeResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetCandidacyLogo operation middleware
+func (sh *strictHandler) GetCandidacyLogo(ctx echo.Context, candidacyUuid openapi_types.UUID, params GetCandidacyLogoParams) error {
+	var request GetCandidacyLogoRequestObject
+
+	request.CandidacyUuid = candidacyUuid
+	request.Params = params
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetCandidacyLogo(ctx.Request().Context(), request.(GetCandidacyLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCandidacyLogo")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetCandidacyLogoResponseObject); ok {
+		return validResponse.VisitGetCandidacyLogoResponse(ctx.Response())
 	} else if response != nil {
 		return fmt.Errorf("unexpected response type: %T", response)
 	}
@@ -4892,6 +9268,146 @@ func (sh *strictHandler) PostElectionCandidacy(ctx echo.Context, electionUuid op
 	return nil
 }
 
+// PostElectionManualCandidacy operation middleware
+func (sh *strictHandler) PostElectionManualCandidacy(ctx echo.Context, electionUuid openapi_types.UUID) error {
+	var request PostElectionManualCandidacyRequestObject
+
+	request.ElectionUuid = electionUuid
+
+	var body PostElectionManualCandidacyJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostElectionManualCandidacy(ctx.Request().Context(), request.(PostElectionManualCandidacyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostElectionManualCandidacy")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostElectionManualCandidacyResponseObject); ok {
+		return validResponse.VisitPostElectionManualCandidacyResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// DeleteElectionCandidacy operation middleware
+func (sh *strictHandler) DeleteElectionCandidacy(ctx echo.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) error {
+	var request DeleteElectionCandidacyRequestObject
+
+	request.ElectionUuid = electionUuid
+	request.CandidacyUuid = candidacyUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteElectionCandidacy(ctx.Request().Context(), request.(DeleteElectionCandidacyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteElectionCandidacy")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(DeleteElectionCandidacyResponseObject); ok {
+		return validResponse.VisitDeleteElectionCandidacyResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// DeleteCandidacyLogo operation middleware
+func (sh *strictHandler) DeleteCandidacyLogo(ctx echo.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) error {
+	var request DeleteCandidacyLogoRequestObject
+
+	request.ElectionUuid = electionUuid
+	request.CandidacyUuid = candidacyUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteCandidacyLogo(ctx.Request().Context(), request.(DeleteCandidacyLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCandidacyLogo")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(DeleteCandidacyLogoResponseObject); ok {
+		return validResponse.VisitDeleteCandidacyLogoResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PutCandidacyLogo operation middleware
+func (sh *strictHandler) PutCandidacyLogo(ctx echo.Context, electionUuid openapi_types.UUID, candidacyUuid openapi_types.UUID) error {
+	var request PutCandidacyLogoRequestObject
+
+	request.ElectionUuid = electionUuid
+	request.CandidacyUuid = candidacyUuid
+
+	var body PutCandidacyLogoJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PutCandidacyLogo(ctx.Request().Context(), request.(PutCandidacyLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutCandidacyLogo")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PutCandidacyLogoResponseObject); ok {
+		return validResponse.VisitPutCandidacyLogoResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetElectionEligibility operation middleware
+func (sh *strictHandler) GetElectionEligibility(ctx echo.Context, electionUuid openapi_types.UUID) error {
+	var request GetElectionEligibilityRequestObject
+
+	request.ElectionUuid = electionUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetElectionEligibility(ctx.Request().Context(), request.(GetElectionEligibilityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetElectionEligibility")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetElectionEligibilityResponseObject); ok {
+		return validResponse.VisitGetElectionEligibilityResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // GetElectionLive operation middleware
 func (sh *strictHandler) GetElectionLive(ctx echo.Context, electionUuid openapi_types.UUID) error {
 	var request GetElectionLiveRequestObject
@@ -5052,44 +9568,409 @@ func (sh *strictHandler) GetHealth(ctx echo.Context) error {
 	return nil
 }
 
+// GetUserGroups operation middleware
+func (sh *strictHandler) GetUserGroups(ctx echo.Context) error {
+	var request GetUserGroupsRequestObject
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetUserGroups(ctx.Request().Context(), request.(GetUserGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserGroups")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetUserGroupsResponseObject); ok {
+		return validResponse.VisitGetUserGroupsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostUserGroups operation middleware
+func (sh *strictHandler) PostUserGroups(ctx echo.Context) error {
+	var request PostUserGroupsRequestObject
+
+	var body PostUserGroupsJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostUserGroups(ctx.Request().Context(), request.(PostUserGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostUserGroups")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostUserGroupsResponseObject); ok {
+		return validResponse.VisitPostUserGroupsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostUserGroupsImport operation middleware
+func (sh *strictHandler) PostUserGroupsImport(ctx echo.Context) error {
+	var request PostUserGroupsImportRequestObject
+
+	var body PostUserGroupsImportJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostUserGroupsImport(ctx.Request().Context(), request.(PostUserGroupsImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostUserGroupsImport")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostUserGroupsImportResponseObject); ok {
+		return validResponse.VisitPostUserGroupsImportResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// DeleteUserGroup operation middleware
+func (sh *strictHandler) DeleteUserGroup(ctx echo.Context, groupUuid openapi_types.UUID) error {
+	var request DeleteUserGroupRequestObject
+
+	request.GroupUuid = groupUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteUserGroup(ctx.Request().Context(), request.(DeleteUserGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUserGroup")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(DeleteUserGroupResponseObject); ok {
+		return validResponse.VisitDeleteUserGroupResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetUserGroup operation middleware
+func (sh *strictHandler) GetUserGroup(ctx echo.Context, groupUuid openapi_types.UUID) error {
+	var request GetUserGroupRequestObject
+
+	request.GroupUuid = groupUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetUserGroup(ctx.Request().Context(), request.(GetUserGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserGroup")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetUserGroupResponseObject); ok {
+		return validResponse.VisitGetUserGroupResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PutUserGroup operation middleware
+func (sh *strictHandler) PutUserGroup(ctx echo.Context, groupUuid openapi_types.UUID) error {
+	var request PutUserGroupRequestObject
+
+	request.GroupUuid = groupUuid
+
+	var body PutUserGroupJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PutUserGroup(ctx.Request().Context(), request.(PutUserGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutUserGroup")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PutUserGroupResponseObject); ok {
+		return validResponse.VisitPutUserGroupResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetUserGroupMembers operation middleware
+func (sh *strictHandler) GetUserGroupMembers(ctx echo.Context, groupUuid openapi_types.UUID, params GetUserGroupMembersParams) error {
+	var request GetUserGroupMembersRequestObject
+
+	request.GroupUuid = groupUuid
+	request.Params = params
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetUserGroupMembers(ctx.Request().Context(), request.(GetUserGroupMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserGroupMembers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetUserGroupMembersResponseObject); ok {
+		return validResponse.VisitGetUserGroupMembersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostUserGroupMembers operation middleware
+func (sh *strictHandler) PostUserGroupMembers(ctx echo.Context, groupUuid openapi_types.UUID) error {
+	var request PostUserGroupMembersRequestObject
+
+	request.GroupUuid = groupUuid
+
+	var body PostUserGroupMembersJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostUserGroupMembers(ctx.Request().Context(), request.(PostUserGroupMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostUserGroupMembers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostUserGroupMembersResponseObject); ok {
+		return validResponse.VisitPostUserGroupMembersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// DeleteUserGroupMember operation middleware
+func (sh *strictHandler) DeleteUserGroupMember(ctx echo.Context, groupUuid openapi_types.UUID, userUuid openapi_types.UUID) error {
+	var request DeleteUserGroupMemberRequestObject
+
+	request.GroupUuid = groupUuid
+	request.UserUuid = userUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteUserGroupMember(ctx.Request().Context(), request.(DeleteUserGroupMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUserGroupMember")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(DeleteUserGroupMemberResponseObject); ok {
+		return validResponse.VisitDeleteUserGroupMemberResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetUsers operation middleware
+func (sh *strictHandler) GetUsers(ctx echo.Context, params GetUsersParams) error {
+	var request GetUsersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetUsers(ctx.Request().Context(), request.(GetUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUsers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetUsersResponseObject); ok {
+		return validResponse.VisitGetUsersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostUsers operation middleware
+func (sh *strictHandler) PostUsers(ctx echo.Context) error {
+	var request PostUsersRequestObject
+
+	var body PostUsersJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostUsers(ctx.Request().Context(), request.(PostUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostUsers")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostUsersResponseObject); ok {
+		return validResponse.VisitPostUsersResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostUsersImport operation middleware
+func (sh *strictHandler) PostUsersImport(ctx echo.Context) error {
+	var request PostUsersImportRequestObject
+
+	var body PostUsersImportJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostUsersImport(ctx.Request().Context(), request.(PostUsersImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostUsersImport")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostUsersImportResponseObject); ok {
+		return validResponse.VisitPostUsersImportResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
+	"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",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

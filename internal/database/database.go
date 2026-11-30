@@ -33,15 +33,26 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 	// Auto-migrate all models
 	if err := db.AutoMigrate(
 		&models.User{},
+		&models.UserGroup{},
+		&models.UserGroupMember{},
 		&models.ElectionGroup{},
 		&models.Election{},
+		&models.ElectionAudience{},
 		&models.Candidacy{},
+		&models.CandidacyLogo{},
 		&models.UserVoteTracking{},
 		&models.VoteCount{},
 	); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 
+	// AutoMigrate normally relaxes the column when UserUUID becomes a pointer,
+	// but an existing NOT NULL constraint is fatal for manually created
+	// candidates. The statement is idempotent when the column is already
+	// nullable.
+	if err := db.Exec("ALTER TABLE candidacies ALTER COLUMN user_uuid DROP NOT NULL").Error; err != nil {
+		return nil, fmt.Errorf("failed to relax candidacies.user_uuid: %w", err)
+	}
 	return db, nil
 }
 

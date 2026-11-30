@@ -55,6 +55,14 @@ func (s *VoteService) Vote(electionUUID, userUUID, candidacyUUID uuid.UUID) erro
 			return ErrElectionClosed
 		}
 
+		eligible, err := isEligible(tx, electionUUID, userUUID, models.AudienceKindVote)
+		if err != nil {
+			return err
+		}
+		if !eligible {
+			return ErrNotEligibleToVote
+		}
+
 		// Ensure the candidacy belongs to this election.
 		var candidacy models.Candidacy
 		if err := tx.Where("uuid = ? AND election_uuid = ?", candidacyUUID, electionUUID).

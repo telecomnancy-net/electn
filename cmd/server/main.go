@@ -40,6 +40,7 @@ func main() {
 	electionService := services.NewElectionService(db)
 	electionGroupService := services.NewElectionGroupService(db)
 	userService := services.NewUserService(db)
+	userGroupService := services.NewUserGroupService(db)
 	voteService := services.NewVoteService(db)
 	candidacyService := services.NewCandidacyService(db)
 
@@ -48,6 +49,7 @@ func main() {
 		electionService,
 		electionGroupService,
 		userService,
+		userGroupService,
 		voteService,
 		candidacyService,
 		cfg,

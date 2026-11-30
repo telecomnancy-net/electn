@@ -1,6 +1,7 @@
 package models
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -8,18 +9,68 @@ import (
 )
 
 type User struct {
-	UUID      uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
-	Email     string         `gorm:"uniqueIndex;not null" json:"email"`
-	Name      string         `gorm:"not null" json:"name"`
-	IsAdmin   bool           `gorm:"default:false" json:"is_admin"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
+	UUID        uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
+	Email       string         `gorm:"uniqueIndex;not null" json:"email"`
+	Name        string         `gorm:"not null" json:"name"`
+	IsAdmin     bool           `gorm:"default:false" json:"is_admin"`
+	LastLoginAt *time.Time     `json:"last_login_at,omitempty"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Relations
 	CreatedElections []Election         `gorm:"foreignKey:CreatedByUUID" json:"-"`
 	Candidacies      []Candidacy        `gorm:"foreignKey:UserUUID" json:"-"`
 	VoteTrackings    []UserVoteTracking `gorm:"foreignKey:UserUUID" json:"-"`
+	GroupMemberships []UserGroupMember  `gorm:"foreignKey:UserUUID" json:"-"`
+}
+
+// UserGroup is a reusable list of people used to restrict who may vote in or
+// submit a candidacy for an election. It is distinct from ElectionGroup, which
+// represents a club with one election per role.
+type UserGroup struct {
+	UUID          uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
+	Name          string         `gorm:"not null;uniqueIndex" json:"name"`
+	Description   string         `gorm:"type:text" json:"description"`
+	CreatedByUUID uuid.UUID      `gorm:"type:uuid;not null" json:"created_by_uuid"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
+	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
+
+	// Relations
+	Creator User              `gorm:"foreignKey:CreatedByUUID" json:"-"`
+	Members []UserGroupMember `gorm:"foreignKey:UserGroupUUID" json:"-"`
+}
+
+type UserGroupMember struct {
+	UUID          uuid.UUID `gorm:"type:uuid;primaryKey" json:"uuid"`
+	UserGroupUUID uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_user_group_member,priority:1" json:"user_group_uuid"`
+	UserUUID      uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_user_group_member,priority:2" json:"user_uuid"`
+	CreatedAt     time.Time `json:"created_at"`
+
+	// Relations
+	UserGroup UserGroup `gorm:"foreignKey:UserGroupUUID" json:"-"`
+	User      User      `gorm:"foreignKey:UserUUID" json:"-"`
+}
+
+// Audience kinds. An election with no audience row of a given kind is open to
+// everyone for that action; otherwise only members of the referenced groups are
+// allowed.
+const (
+	AudienceKindVote      = "vote"
+	AudienceKindCandidacy = "candidacy"
+)
+
+type ElectionAudience struct {
+	UUID          uuid.UUID `gorm:"type:uuid;primaryKey" json:"uuid"`
+	ElectionUUID  uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_election_audience,priority:1" json:"election_uuid"`
+	UserGroupUUID uuid.UUID `gorm:"type:uuid;not null;uniqueIndex:idx_election_audience,priority:2" json:"user_group_uuid"`
+	Kind          string    `gorm:"type:varchar(16);not null;uniqueIndex:idx_election_audience,priority:3" json:"kind"`
+	CreatedAt     time.Time `json:"created_at"`
+
+	// Relations
+	Election  Election  `gorm:"foreignKey:ElectionUUID" json:"-"`
+	UserGroup UserGroup `gorm:"foreignKey:UserGroupUUID" json:"-"`
 }
 
 // Election group roles. A club election group always contains one election per role.
@@ -57,17 +108,20 @@ type ElectionGroup struct {
 }
 
 type Election struct {
-	UUID          uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
-	Title         string         `gorm:"not null" json:"title"`
-	Description   string         `gorm:"type:text" json:"description"`
-	IsOpen        bool           `gorm:"default:false" json:"is_open"`
-	IsLiveResults bool           `gorm:"default:false" json:"is_live_results"`
-	CreatedByUUID uuid.UUID      `gorm:"type:uuid;not null" json:"created_by_uuid"`
-	GroupUUID     *uuid.UUID     `gorm:"type:uuid;index" json:"group_uuid,omitempty"`
-	Role          string         `gorm:"type:varchar(32)" json:"role,omitempty"`
-	CreatedAt     time.Time      `json:"created_at"`
-	UpdatedAt     time.Time      `json:"updated_at"`
-	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
+	UUID          uuid.UUID `gorm:"type:uuid;primaryKey" json:"uuid"`
+	Title         string    `gorm:"not null" json:"title"`
+	Description   string    `gorm:"type:text" json:"description"`
+	IsOpen        bool      `gorm:"default:false" json:"is_open"`
+	IsLiveResults bool      `gorm:"default:false" json:"is_live_results"`
+	// ManualCandidacies means the organiser creates the candidates (entities
+	// without an account) instead of letting users submit a candidacy.
+	ManualCandidacies bool           `gorm:"default:false" json:"manual_candidacies"`
+	CreatedByUUID     uuid.UUID      `gorm:"type:uuid;not null" json:"created_by_uuid"`
+	GroupUUID         *uuid.UUID     `gorm:"type:uuid;index" json:"group_uuid,omitempty"`
+	Role              string         `gorm:"type:varchar(32)" json:"role,omitempty"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
+	DeletedAt         gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Relations
 	Creator       User               `gorm:"foreignKey:CreatedByUUID" json:"-"`
@@ -75,21 +129,36 @@ type Election struct {
 	Candidacies   []Candidacy        `gorm:"foreignKey:ElectionUUID" json:"-"`
 	VoteTrackings []UserVoteTracking `gorm:"foreignKey:ElectionUUID" json:"-"`
 	VoteCounts    []VoteCount        `gorm:"foreignKey:ElectionUUID" json:"-"`
+	Audiences     []ElectionAudience `gorm:"foreignKey:ElectionUUID" json:"-"`
 }
 
 type Candidacy struct {
-	UUID         uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
-	UserUUID     uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"user_uuid"`
+	UUID uuid.UUID `gorm:"type:uuid;primaryKey" json:"uuid"`
+	// UserUUID is nil for a candidacy created manually by the organiser. The
+	// partial unique index still allows several NULL users in one election.
+	UserUUID     *uuid.UUID     `gorm:"type:uuid;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"user_uuid,omitempty"`
 	ElectionUUID uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"election_uuid"`
+	Name         string         `gorm:"type:varchar(255);not null;default:''" json:"name"`
 	Message      string         `gorm:"type:text" json:"message"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Relations
-	User       User        `gorm:"foreignKey:UserUUID" json:"-"`
-	Election   Election    `gorm:"foreignKey:ElectionUUID" json:"-"`
-	VoteCounts []VoteCount `gorm:"foreignKey:CandidacyUUID" json:"-"`
+	User       *User          `gorm:"foreignKey:UserUUID" json:"-"`
+	Election   Election       `gorm:"foreignKey:ElectionUUID" json:"-"`
+	VoteCounts []VoteCount    `gorm:"foreignKey:CandidacyUUID" json:"-"`
+	Logo       *CandidacyLogo `gorm:"foreignKey:CandidacyUUID" json:"-"`
+}
+
+// CandidacyLogo stores an organiser-uploaded logo for a manually created
+// candidate. It lives in a separate table so candidate lists never load the
+// image bytes.
+type CandidacyLogo struct {
+	CandidacyUUID uuid.UUID `gorm:"type:uuid;primaryKey" json:"candidacy_uuid"`
+	Data          []byte    `gorm:"type:bytea;not null" json:"-"`
+	ContentType   string    `gorm:"type:varchar(64);not null" json:"content_type"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 type UserVoteTracking struct {
@@ -118,10 +187,41 @@ type VoteCount struct {
 	Candidacy Candidacy `gorm:"foreignKey:CandidacyUUID" json:"-"`
 }
 
+// BeforeSave normalises emails so lookups and the unique index are not
+// sensitive to the casing entered by an administrator or returned by Google.
+func (u *User) BeforeSave(tx *gorm.DB) error {
+	u.Email = strings.ToLower(strings.TrimSpace(u.Email))
+	return nil
+}
+
 // BeforeCreate hook to generate UUID for User
 func (u *User) BeforeCreate(tx *gorm.DB) error {
 	if u.UUID == uuid.Nil {
 		u.UUID = uuid.New()
+	}
+	return nil
+}
+
+// BeforeCreate hook to generate UUID for UserGroup
+func (g *UserGroup) BeforeCreate(tx *gorm.DB) error {
+	if g.UUID == uuid.Nil {
+		g.UUID = uuid.New()
+	}
+	return nil
+}
+
+// BeforeCreate hook to generate UUID for UserGroupMember
+func (m *UserGroupMember) BeforeCreate(tx *gorm.DB) error {
+	if m.UUID == uuid.Nil {
+		m.UUID = uuid.New()
+	}
+	return nil
+}
+
+// BeforeCreate hook to generate UUID for ElectionAudience
+func (a *ElectionAudience) BeforeCreate(tx *gorm.DB) error {
+	if a.UUID == uuid.Nil {
+		a.UUID = uuid.New()
 	}
 	return nil
 }
@@ -179,8 +279,24 @@ func (ElectionGroup) TableName() string {
 	return "election_groups"
 }
 
+func (UserGroup) TableName() string {
+	return "user_groups"
+}
+
+func (UserGroupMember) TableName() string {
+	return "user_group_members"
+}
+
+func (ElectionAudience) TableName() string {
+	return "election_audiences"
+}
+
 func (Candidacy) TableName() string {
 	return "candidacies"
+}
+
+func (CandidacyLogo) TableName() string {
+	return "candidacy_logos"
 }
 
 func (UserVoteTracking) TableName() string {

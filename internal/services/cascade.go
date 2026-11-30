@@ -18,6 +18,19 @@ import (
 // so a plain Delete would only set deleted_at and keep personal data forever.
 // Deleting an election is a purge, not an archive.
 func deleteElectionData(tx *gorm.DB, electionUUID uuid.UUID) error {
+	if err := tx.Where("election_uuid = ?", electionUUID).
+		Delete(&models.ElectionAudience{}).Error; err != nil {
+		return fmt.Errorf("failed to delete election audiences: %w", err)
+	}
+
+	// Logos reference candidacies, so they must go first. The subquery keeps
+	// this correct even though the logo table has no election column.
+	if err := tx.Where("candidacy_uuid IN (?)",
+		tx.Unscoped().Model(&models.Candidacy{}).Select("uuid").Where("election_uuid = ?", electionUUID),
+	).Delete(&models.CandidacyLogo{}).Error; err != nil {
+		return fmt.Errorf("failed to delete candidacy logos: %w", err)
+	}
+
 	if err := tx.Unscoped().Where("election_uuid = ?", electionUUID).
 		Delete(&models.VoteCount{}).Error; err != nil {
 		return fmt.Errorf("failed to delete vote counts: %w", err)

@@ -39,14 +39,15 @@ func electionToAPI(election *models.Election) api.Election {
 	updatedAt := election.UpdatedAt
 
 	response := api.Election{
-		Uuid:          &uuidVal,
-		Title:         &title,
-		Description:   description,
-		IsOpen:        &isOpen,
-		IsLiveResults: &isLiveResults,
-		CreatedByUuid: &createdByUUID,
-		CreatedAt:     &createdAt,
-		UpdatedAt:     &updatedAt,
+		Uuid:              &uuidVal,
+		Title:             &title,
+		Description:       description,
+		IsOpen:            &isOpen,
+		IsLiveResults:     &isLiveResults,
+		ManualCandidacies: &election.ManualCandidacies,
+		CreatedByUuid:     &createdByUUID,
+		CreatedAt:         &createdAt,
+		UpdatedAt:         &updatedAt,
 	}
 
 	if election.GroupUUID != nil {
@@ -58,7 +59,177 @@ func electionToAPI(election *models.Election) api.Election {
 		response.Role = &role
 	}
 
+	voterGroupUUIDs := make([]types.UUID, 0)
+	candidateGroupUUIDs := make([]types.UUID, 0)
+	for _, audience := range election.Audiences {
+		switch audience.Kind {
+		case models.AudienceKindVote:
+			voterGroupUUIDs = append(voterGroupUUIDs, types.UUID(audience.UserGroupUUID))
+		case models.AudienceKindCandidacy:
+			candidateGroupUUIDs = append(candidateGroupUUIDs, types.UUID(audience.UserGroupUUID))
+		}
+	}
+	response.VoterGroupUuids = &voterGroupUUIDs
+	response.CandidateGroupUuids = &candidateGroupUUIDs
+
 	return response
+}
+
+// userGroupToAPI converts a user group model (with its aggregate counts) to the
+// generated API representation.
+func userGroupToAPI(group *services.UserGroupWithCounts) api.UserGroup {
+	uuidVal := types.UUID(group.UUID)
+	name := group.Name
+	description := stringPtr(group.Description)
+	createdByUUID := types.UUID(group.CreatedByUUID)
+	memberCount := group.MemberCount
+	electionCount := group.ElectionCount
+	createdAt := group.CreatedAt
+	updatedAt := group.UpdatedAt
+
+	return api.UserGroup{
+		Uuid:          &uuidVal,
+		Name:          &name,
+		Description:   description,
+		CreatedByUuid: &createdByUUID,
+		MemberCount:   &memberCount,
+		ElectionCount: &electionCount,
+		CreatedAt:     &createdAt,
+		UpdatedAt:     &updatedAt,
+	}
+}
+
+func userGroupMemberToAPI(member *services.UserGroupMemberView) api.UserGroupMember {
+	userUUID := types.UUID(member.UserUUID)
+	email := types.Email(member.Email)
+	name := member.Name
+	addedAt := member.AddedAt
+
+	return api.UserGroupMember{
+		UserUuid:    &userUUID,
+		Email:       &email,
+		Name:        &name,
+		AddedAt:     &addedAt,
+		LastLoginAt: member.LastLoginAt,
+	}
+}
+
+func userToAPI(user *models.User) api.User {
+	uuidVal := types.UUID(user.UUID)
+	email := types.Email(user.Email)
+	name := user.Name
+	isAdmin := user.IsAdmin
+	createdAt := user.CreatedAt
+	updatedAt := user.UpdatedAt
+
+	return api.User{
+		Uuid:        &uuidVal,
+		Email:       &email,
+		Name:        &name,
+		IsAdmin:     &isAdmin,
+		LastLoginAt: user.LastLoginAt,
+		CreatedAt:   &createdAt,
+		UpdatedAt:   &updatedAt,
+	}
+}
+
+// candidacyWithUserToAPI converts the joined candidacy view used by the list
+// endpoint. Manually created candidates have no user UUID and use Name instead.
+func candidacyWithUserToAPI(candidacy *services.CandidacyWithUser) api.Candidacy {
+	uuidVal := types.UUID(candidacy.UUID)
+	electionUUID := types.UUID(candidacy.ElectionUUID)
+	userName := candidacy.UserName
+	name := candidacy.Name
+	message := candidacy.Message
+	hasLogo := candidacy.HasLogo
+	createdAt := candidacy.CreatedAt
+
+	response := api.Candidacy{
+		Uuid:          &uuidVal,
+		ElectionUuid:  &electionUUID,
+		UserName:      &userName,
+		Name:          &name,
+		Message:       &message,
+		HasLogo:       &hasLogo,
+		LogoUpdatedAt: candidacy.LogoUpdatedAt,
+		CreatedAt:     &createdAt,
+	}
+
+	if candidacy.UserUUID != nil {
+		userUUID := types.UUID(*candidacy.UserUUID)
+		response.UserUuid = &userUUID
+	}
+
+	return response
+}
+
+// candidacyModelToAPI converts a freshly created candidacy. UserName is left
+// empty on purpose: the caller only needs the new identifier and stored fields.
+func candidacyModelToAPI(candidacy *models.Candidacy) api.Candidacy {
+	uuidVal := types.UUID(candidacy.UUID)
+	electionUUID := types.UUID(candidacy.ElectionUUID)
+	userName := ""
+	name := candidacy.Name
+	message := candidacy.Message
+	hasLogo := false
+	createdAt := candidacy.CreatedAt
+
+	response := api.Candidacy{
+		Uuid:         &uuidVal,
+		ElectionUuid: &electionUUID,
+		UserName:     &userName,
+		Name:         &name,
+		Message:      &message,
+		HasLogo:      &hasLogo,
+		CreatedAt:    &createdAt,
+	}
+
+	if candidacy.UserUUID != nil {
+		userUUID := types.UUID(*candidacy.UserUUID)
+		response.UserUuid = &userUUID
+	}
+
+	return response
+}
+
+func importReportToAPI(report *services.UserImportReport) api.UserImportReport {
+	totalRows := report.TotalRows
+	createdUsers := report.CreatedUsers
+	existingUsers := report.ExistingUsers
+	addedMembers := report.AddedMembers
+	alreadyMembers := report.AlreadyMembers
+
+	skipped := make([]api.ImportSkip, len(report.Skipped))
+	for i, item := range report.Skipped {
+		line := item.Line
+		reason := item.Reason
+		skip := api.ImportSkip{Line: &line, Reason: &reason}
+		if item.Email != "" {
+			email := item.Email
+			skip.Email = &email
+		}
+		skipped[i] = skip
+	}
+
+	return api.UserImportReport{
+		TotalRows:      &totalRows,
+		CreatedUsers:   &createdUsers,
+		ExistingUsers:  &existingUsers,
+		AddedMembers:   &addedMembers,
+		AlreadyMembers: &alreadyMembers,
+		Skipped:        &skipped,
+	}
+}
+
+func uuidSlice(values *[]types.UUID) []uuid.UUID {
+	if values == nil {
+		return nil
+	}
+	result := make([]uuid.UUID, len(*values))
+	for i, value := range *values {
+		result[i] = uuid.UUID(value)
+	}
+	return result
 }
 
 // electionGroupToAPI converts an election group model to its API representation.
@@ -99,11 +270,14 @@ func electionResultsToAPI(results *models.ElectionResults) api.ElectionResults {
 		candidateName := row.CandidateName
 		voteCount := int32(row.VoteCount)
 		percentage := float32(row.Percentage)
+		hasLogo := row.HasLogo
 		rows[i] = api.ElectionResult{
 			CandidacyUuid: &candidacyUUID,
 			CandidateName: &candidateName,
 			VoteCount:     &voteCount,
 			Percentage:    &percentage,
+			HasLogo:       &hasLogo,
+			LogoUpdatedAt: row.LogoUpdatedAt,
 		}
 	}
 

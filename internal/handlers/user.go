@@ -55,21 +55,7 @@ func (s *ServerHandler) GetElectionCandidacies(c echo.Context, electionUuid type
 
 	apiCandidacies := make([]api.Candidacy, len(candidacies))
 	for i, candidacy := range candidacies {
-		uuidVal := types.UUID(candidacy.UUID)
-		electionUuidVal := types.UUID(candidacy.ElectionUUID)
-		userUuidVal := types.UUID(candidacy.UserUUID)
-		userName := candidacy.UserName
-		message := candidacy.Message
-		createdAt := candidacy.CreatedAt
-
-		apiCandidacies[i] = api.Candidacy{
-			Uuid:         &uuidVal,
-			ElectionUuid: &electionUuidVal,
-			UserUuid:     &userUuidVal,
-			UserName:     &userName,
-			Message:      &message,
-			CreatedAt:    &createdAt,
-		}
+		apiCandidacies[i] = candidacyWithUserToAPI(candidacy)
 	}
 
 	return api.GetElectionCandidacies200JSONResponse{
@@ -113,25 +99,18 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 		case errors.Is(err, services.ErrCandidacyExists):
 			return api.PostElectionCandidacy400JSONResponse(apiError("candidacy_exists", "You already submitted a candidacy for this election")).
 				VisitPostElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrNotEligibleCandidacy):
+			return api.PostElectionCandidacy403JSONResponse(apiError("not_eligible", "Les candidatures sont réservées aux membres des groupes autorisés")).
+				VisitPostElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrManualCandidaciesEnabled):
+			return api.PostElectionCandidacy400JSONResponse(apiError("manual_candidacies", "Les candidats de cette élection sont désignés par l'organisateur")).
+				VisitPostElectionCandidacyResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to submit candidacy"))
 	}
 
-	uuidVal := types.UUID(candidacy.UUID)
-	electionUuidVal := types.UUID(candidacy.ElectionUUID)
-	userUuidVal := types.UUID(candidacy.UserUUID)
-	userName := ""
-	messagePtr := candidacy.Message
-	createdAt := candidacy.CreatedAt
-
-	return api.PostElectionCandidacy201JSONResponse(api.Candidacy{
-		Uuid:         &uuidVal,
-		ElectionUuid: &electionUuidVal,
-		UserUuid:     &userUuidVal,
-		UserName:     &userName,
-		Message:      &messagePtr,
-		CreatedAt:    &createdAt,
-	}).VisitPostElectionCandidacyResponse(c.Response())
+	return api.PostElectionCandidacy201JSONResponse(candidacyModelToAPI(candidacy)).
+		VisitPostElectionCandidacyResponse(c.Response())
 }
 
 func (s *ServerHandler) GetElectionVote(c echo.Context, electionUuid types.UUID) error {
@@ -189,6 +168,9 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 				VisitPostElectionVoteResponse(c.Response())
 		case errors.Is(err, services.ErrCandidacyNotFound):
 			return api.PostElectionVote404JSONResponse(apiError("not_found", "Candidacy not found")).
+				VisitPostElectionVoteResponse(c.Response())
+		case errors.Is(err, services.ErrNotEligibleToVote):
+			return api.PostElectionVote403JSONResponse(apiError("not_eligible", "Le vote est réservé aux membres du corps électoral")).
 				VisitPostElectionVoteResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to submit vote"))

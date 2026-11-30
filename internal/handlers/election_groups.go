@@ -55,13 +55,22 @@ func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
 		isLiveResults = *req.IsLiveResults
 	}
 
+	manualCandidacies := req.ManualCandidacies != nil && *req.ManualCandidacies
+
 	group, err := s.electionGroupService.CreateGroup(
 		req.Title,
 		description,
 		currentUserUUID,
 		isLiveResults,
+		manualCandidacies,
+		uuidSlice(req.VoterGroupUuids),
+		uuidSlice(req.CandidateGroupUuids),
 	)
 	if err != nil {
+		if errors.Is(err, services.ErrUserGroupNotFound) {
+			return api.PostElectionGroups400JSONResponse(apiError("invalid_group", "One of the selected groups does not exist")).
+				VisitPostElectionGroupsResponse(c.Response())
+		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create election group"))
 	}
 

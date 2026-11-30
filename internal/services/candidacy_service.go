@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"elect-tn-backend/internal/models"
@@ -12,12 +13,22 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const maxCandidacyNameLength = 255
+
 type CandidacyService struct {
 	db *gorm.DB
 }
 
 func NewCandidacyService(db *gorm.DB) *CandidacyService {
 	return &CandidacyService{db: db}
+}
+
+// CandidacyLogoInput is an image uploaded by an organiser. ContentType is
+// accepted for API compatibility but never trusted: the service detects the
+// real format from the bytes.
+type CandidacyLogoInput struct {
+	Data        []byte
+	ContentType string
 }
 
 func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, message string) (*models.Candidacy, error) {
@@ -35,13 +46,25 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 			return fmt.Errorf("failed to get election: %w", err)
 		}
 
+		if election.ManualCandidacies {
+			return ErrManualCandidaciesEnabled
+		}
+
 		if election.IsOpen {
 			return ErrCandidacyClosed
 		}
 
+		eligible, err := isEligible(tx, electionUUID, userUUID, models.AudienceKindCandidacy)
+		if err != nil {
+			return err
+		}
+		if !eligible {
+			return ErrNotEligibleCandidacy
+		}
+
 		// Check if user already has a candidacy for this election
 		var existingCandidacy models.Candidacy
-		err := tx.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).
+		err = tx.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).
 			First(&existingCandidacy).Error
 		if err == nil {
 			return ErrCandidacyExists
@@ -52,7 +75,7 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 
 		candidacy = &models.Candidacy{
 			ElectionUUID: electionUUID,
-			UserUUID:     userUUID,
+			UserUUID:     &userUUID,
 			Message:      message,
 		}
 		if err := tx.Create(candidacy).Error; err != nil {
@@ -84,6 +107,244 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 	return candidacy, nil
 }
 
+// AddManualCandidacy creates an entity candidate on behalf of the organiser.
+// Only an admin or the election creator may do so, and only while the election
+// is closed.
+func (s *CandidacyService) AddManualCandidacy(electionUUID, userUUID uuid.UUID, isAdmin bool, name, message string, logo *CandidacyLogoInput) (*models.Candidacy, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len([]rune(name)) > maxCandidacyNameLength {
+		return nil, ErrInvalidCandidacyName
+	}
+
+	var logoContentType string
+	if logo != nil {
+		contentType, err := ValidateCandidacyLogo(logo.Data)
+		if err != nil {
+			return nil, err
+		}
+		logoContentType = contentType
+	}
+
+	var candidacy *models.Candidacy
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		election, err := lockElectionForManagement(tx, electionUUID, userUUID, isAdmin)
+		if err != nil {
+			return err
+		}
+		if !election.ManualCandidacies {
+			return ErrManualCandidaciesDisabled
+		}
+		if election.IsOpen {
+			return ErrCandidacyClosed
+		}
+
+		var count int64
+		if err := tx.Model(&models.Candidacy{}).
+			Where("election_uuid = ? AND LOWER(name) = LOWER(?)", electionUUID, name).
+			Count(&count).Error; err != nil {
+			return fmt.Errorf("failed to check candidacy name: %w", err)
+		}
+		if count > 0 {
+			return ErrCandidacyNameExists
+		}
+
+		candidacy = &models.Candidacy{
+			ElectionUUID: electionUUID,
+			Name:         name,
+			Message:      message,
+		}
+		if err := tx.Create(candidacy).Error; err != nil {
+			if errors.Is(err, gorm.ErrDuplicatedKey) {
+				return ErrCandidacyNameExists
+			}
+			return fmt.Errorf("failed to create manual candidacy: %w", err)
+		}
+
+		voteCount := &models.VoteCount{
+			ElectionUUID:  electionUUID,
+			CandidacyUUID: candidacy.UUID,
+			VoteCount:     0,
+		}
+		if err := tx.Create(voteCount).Error; err != nil {
+			return fmt.Errorf("failed to initialize vote count: %w", err)
+		}
+
+		if logo != nil {
+			if err := tx.Create(&models.CandidacyLogo{
+				CandidacyUUID: candidacy.UUID,
+				Data:          logo.Data,
+				ContentType:   logoContentType,
+			}).Error; err != nil {
+				return fmt.Errorf("failed to store candidacy logo: %w", err)
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return candidacy, nil
+}
+
+// RemoveManualCandidacy deletes an entity candidate and its votes. The
+// election must still be closed: removing a candidate during the vote would
+// invalidate ballots that are already cast.
+func (s *CandidacyService) RemoveManualCandidacy(electionUUID, candidacyUUID, userUUID uuid.UUID, isAdmin bool) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		election, err := lockElectionForManagement(tx, electionUUID, userUUID, isAdmin)
+		if err != nil {
+			return err
+		}
+		if !election.ManualCandidacies {
+			return ErrManualCandidaciesDisabled
+		}
+		if election.IsOpen {
+			return ErrWithdrawClosed
+		}
+
+		candidacy, err := loadManualCandidacy(tx, electionUUID, candidacyUUID)
+		if err != nil {
+			return err
+		}
+
+		if err := tx.Where("candidacy_uuid = ?", candidacy.UUID).
+			Delete(&models.CandidacyLogo{}).Error; err != nil {
+			return fmt.Errorf("failed to delete candidacy logo: %w", err)
+		}
+		if err := tx.Where("candidacy_uuid = ?", candidacy.UUID).
+			Delete(&models.VoteCount{}).Error; err != nil {
+			return fmt.Errorf("failed to delete vote counts: %w", err)
+		}
+		if err := tx.Unscoped().Delete(candidacy).Error; err != nil {
+			return fmt.Errorf("failed to delete candidacy: %w", err)
+		}
+		return nil
+	})
+}
+
+// SetCandidacyLogo replaces the logo of a manually created candidate.
+func (s *CandidacyService) SetCandidacyLogo(electionUUID, candidacyUUID, userUUID uuid.UUID, isAdmin bool, input CandidacyLogoInput) error {
+	contentType, err := ValidateCandidacyLogo(input.Data)
+	if err != nil {
+		return err
+	}
+
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		election, err := lockElectionForManagement(tx, electionUUID, userUUID, isAdmin)
+		if err != nil {
+			return err
+		}
+		if !election.ManualCandidacies {
+			return ErrManualCandidaciesDisabled
+		}
+		if election.IsOpen {
+			return ErrWithdrawClosed
+		}
+
+		candidacy, err := loadManualCandidacy(tx, electionUUID, candidacyUUID)
+		if err != nil {
+			return err
+		}
+
+		if err := tx.Where("candidacy_uuid = ?", candidacy.UUID).
+			Delete(&models.CandidacyLogo{}).Error; err != nil {
+			return fmt.Errorf("failed to replace candidacy logo: %w", err)
+		}
+		if err := tx.Create(&models.CandidacyLogo{
+			CandidacyUUID: candidacy.UUID,
+			Data:          input.Data,
+			ContentType:   contentType,
+		}).Error; err != nil {
+			return fmt.Errorf("failed to store candidacy logo: %w", err)
+		}
+		return nil
+	})
+}
+
+// DeleteCandidacyLogo removes the logo of a manually created candidate.
+func (s *CandidacyService) DeleteCandidacyLogo(electionUUID, candidacyUUID, userUUID uuid.UUID, isAdmin bool) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		election, err := lockElectionForManagement(tx, electionUUID, userUUID, isAdmin)
+		if err != nil {
+			return err
+		}
+		if !election.ManualCandidacies {
+			return ErrManualCandidaciesDisabled
+		}
+		if election.IsOpen {
+			return ErrWithdrawClosed
+		}
+
+		candidacy, err := loadManualCandidacy(tx, electionUUID, candidacyUUID)
+		if err != nil {
+			return err
+		}
+
+		result := tx.Where("candidacy_uuid = ?", candidacy.UUID).Delete(&models.CandidacyLogo{})
+		if result.Error != nil {
+			return fmt.Errorf("failed to delete candidacy logo: %w", result.Error)
+		}
+		if result.RowsAffected == 0 {
+			return ErrCandidacyLogoNotFound
+		}
+		return nil
+	})
+}
+
+// GetCandidacyLogo returns the stored image for a candidate. The endpoint is
+// public: the logo is already shown on the public election page.
+func (s *CandidacyService) GetCandidacyLogo(candidacyUUID uuid.UUID) (*models.CandidacyLogo, error) {
+	var candidacy models.Candidacy
+	if err := s.db.Where("uuid = ?", candidacyUUID).First(&candidacy).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrCandidacyNotFound
+		}
+		return nil, fmt.Errorf("failed to get candidacy: %w", err)
+	}
+
+	var logo models.CandidacyLogo
+	if err := s.db.Where("candidacy_uuid = ?", candidacyUUID).First(&logo).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrCandidacyLogoNotFound
+		}
+		return nil, fmt.Errorf("failed to get candidacy logo: %w", err)
+	}
+	return &logo, nil
+}
+
+func lockElectionForManagement(tx *gorm.DB, electionUUID, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
+	var election models.Election
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrElectionNotFound
+		}
+		return nil, fmt.Errorf("failed to get election: %w", err)
+	}
+	if !isAdmin && election.CreatedByUUID != userUUID {
+		return nil, ErrForbidden
+	}
+	return &election, nil
+}
+
+func loadManualCandidacy(tx *gorm.DB, electionUUID, candidacyUUID uuid.UUID) (*models.Candidacy, error) {
+	var candidacy models.Candidacy
+	if err := tx.Where("uuid = ? AND election_uuid = ?", candidacyUUID, electionUUID).
+		First(&candidacy).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrCandidacyNotFound
+		}
+		return nil, fmt.Errorf("failed to get candidacy: %w", err)
+	}
+	if candidacy.UserUUID != nil {
+		return nil, ErrCandidacyNotManual
+	}
+	return &candidacy, nil
+}
+
 func (s *CandidacyService) GetCandidaciesByElection(electionUUID uuid.UUID) ([]*models.Candidacy, error) {
 	var candidacies []*models.Candidacy
 	if err := s.db.Where("election_uuid = ?", electionUUID).Find(&candidacies).Error; err != nil {
@@ -92,15 +353,19 @@ func (s *CandidacyService) GetCandidaciesByElection(electionUUID uuid.UUID) ([]*
 	return candidacies, nil
 }
 
-// CandidacyWithUser includes user information for API responses
+// CandidacyWithUser includes user information for API responses. UserUUID is
+// nil and UserName empty for an entity created manually by the organiser.
 type CandidacyWithUser struct {
-	UUID         uuid.UUID `json:"uuid"`
-	UserUUID     uuid.UUID `json:"user_uuid"`
-	ElectionUUID uuid.UUID `json:"election_uuid"`
-	UserName     string    `json:"user_name"`
-	Message      string    `json:"message"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	UUID          uuid.UUID  `json:"uuid"`
+	UserUUID      *uuid.UUID `json:"user_uuid"`
+	ElectionUUID  uuid.UUID  `json:"election_uuid"`
+	UserName      string     `json:"user_name"`
+	Name          string     `json:"name"`
+	Message       string     `json:"message"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	HasLogo       bool       `json:"has_logo"`
+	LogoUpdatedAt *time.Time `json:"logo_updated_at"`
 }
 
 func (s *CandidacyService) GetCandidaciesWithUserByElection(electionUUID uuid.UUID) ([]*CandidacyWithUser, error) {
@@ -108,17 +373,22 @@ func (s *CandidacyService) GetCandidaciesWithUserByElection(electionUUID uuid.UU
 
 	// Use GORM's model scope so it automatically adds candidacies.deleted_at
 	// IS NULL; a raw query silently reintroduced withdrawn candidacies.
+	// LEFT JOIN keeps manually created candidates, which have no user row.
 	err := s.db.Model(&models.Candidacy{}).
 		Select(`candidacies.uuid,
 			candidacies.user_uuid,
 			candidacies.election_uuid,
-			users.name AS user_name,
+			COALESCE(users.name, '') AS user_name,
+			candidacies.name,
 			candidacies.message,
 			candidacies.created_at,
-			candidacies.updated_at`).
-		Joins("JOIN users ON users.uuid = candidacies.user_uuid AND users.deleted_at IS NULL").
+			candidacies.updated_at,
+			(candidacy_logos.candidacy_uuid IS NOT NULL) AS has_logo,
+			candidacy_logos.updated_at AS logo_updated_at`).
+		Joins("LEFT JOIN users ON users.uuid = candidacies.user_uuid AND users.deleted_at IS NULL").
+		Joins("LEFT JOIN candidacy_logos ON candidacy_logos.candidacy_uuid = candidacies.uuid").
 		Where("candidacies.election_uuid = ?", electionUUID).
-		Order("users.name ASC").
+		Order("COALESCE(users.name, candidacies.name) ASC").
 		Scan(&results).Error
 	if err != nil {
 		return nil, fmt.Errorf("failed to get candidacies with user info: %w", err)
@@ -147,7 +417,7 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 			return fmt.Errorf("failed to get candidacy: %w", err)
 		}
 
-		if candidacy.UserUUID != userUUID {
+		if candidacy.UserUUID == nil || *candidacy.UserUUID != userUUID {
 			return ErrCandidacyNotOwned
 		}
 
@@ -163,6 +433,11 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 		}
 		if election.IsOpen {
 			return ErrWithdrawClosed
+		}
+
+		if err := tx.Where("candidacy_uuid = ?", candidacyUUID).
+			Delete(&models.CandidacyLogo{}).Error; err != nil {
+			return fmt.Errorf("failed to delete candidacy logo: %w", err)
 		}
 
 		if err := tx.Where("candidacy_uuid = ?", candidacyUUID).

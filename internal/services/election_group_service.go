@@ -20,7 +20,7 @@ func NewElectionGroupService(db *gorm.DB) *ElectionGroupService {
 }
 
 // CreateGroup creates a club group together with one election per role.
-func (s *ElectionGroupService) CreateGroup(title, description string, createdByUUID uuid.UUID, isLiveResults bool) (*models.ElectionGroup, error) {
+func (s *ElectionGroupService) CreateGroup(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.ElectionGroup, error) {
 	group := &models.ElectionGroup{
 		UUID:          uuid.New(),
 		Title:         title,
@@ -36,19 +36,27 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 		for _, role := range models.GroupRoles {
 			groupUUID := group.UUID
 			election := models.Election{
-				UUID:          uuid.New(),
-				Title:         fmt.Sprintf("%s — %s", title, role.Label),
-				Description:   description,
-				IsOpen:        false,
-				IsLiveResults: isLiveResults,
-				CreatedByUUID: createdByUUID,
-				GroupUUID:     &groupUUID,
-				Role:          role.Key,
+				UUID:              uuid.New(),
+				Title:             fmt.Sprintf("%s — %s", title, role.Label),
+				Description:       description,
+				IsOpen:            false,
+				IsLiveResults:     isLiveResults,
+				ManualCandidacies: manualCandidacies,
+				CreatedByUUID:     createdByUUID,
+				GroupUUID:         &groupUUID,
+				Role:              role.Key,
 			}
 			if err := tx.Create(&election).Error; err != nil {
 				return err
 			}
-			group.Elections = append(group.Elections, election)
+			if err := replaceAudiences(tx, election.UUID, models.AudienceKindVote, voterGroupUUIDs); err != nil {
+				return err
+			}
+			if !manualCandidacies {
+				if err := replaceAudiences(tx, election.UUID, models.AudienceKindCandidacy, candidateGroupUUIDs); err != nil {
+					return err
+				}
+			}
 		}
 
 		return nil
@@ -57,13 +65,14 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 		return nil, fmt.Errorf("failed to create election group: %w", err)
 	}
 
-	return group, nil
+	return s.GetGroup(group.UUID)
 }
 
 func (s *ElectionGroupService) ListGroups() ([]*models.ElectionGroup, error) {
 	var groups []*models.ElectionGroup
 	if err := s.db.
 		Preload("Elections").
+		Preload("Elections.Audiences").
 		Order("created_at DESC").
 		Find(&groups).Error; err != nil {
 		return nil, fmt.Errorf("failed to list election groups: %w", err)
@@ -75,6 +84,7 @@ func (s *ElectionGroupService) GetGroup(groupUUID uuid.UUID) (*models.ElectionGr
 	var group models.ElectionGroup
 	if err := s.db.
 		Preload("Elections").
+		Preload("Elections.Audiences").
 		Where("uuid = ?", groupUUID).
 		First(&group).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {

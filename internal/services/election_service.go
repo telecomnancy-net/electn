@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"elect-tn-backend/internal/models"
 
@@ -19,26 +20,46 @@ func NewElectionService(db *gorm.DB) *ElectionService {
 	return &ElectionService{db: db}
 }
 
-func (s *ElectionService) CreateElection(title, description string, createdByUUID uuid.UUID, isLiveResults bool) (*models.Election, error) {
-	election := &models.Election{
-		UUID:          uuid.New(),
-		Title:         title,
-		Description:   description,
-		IsOpen:        false,
-		IsLiveResults: isLiveResults,
-		CreatedByUUID: createdByUUID,
+func (s *ElectionService) CreateElection(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.Election, error) {
+	var election models.Election
+
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		election = models.Election{
+			UUID:              uuid.New(),
+			Title:             title,
+			Description:       description,
+			IsOpen:            false,
+			IsLiveResults:     isLiveResults,
+			ManualCandidacies: manualCandidacies,
+			CreatedByUUID:     createdByUUID,
+		}
+		if err := tx.Create(&election).Error; err != nil {
+			return fmt.Errorf("failed to create election: %w", err)
+		}
+
+		if err := replaceAudiences(tx, election.UUID, models.AudienceKindVote, voterGroupUUIDs); err != nil {
+			return err
+		}
+		// Manual candidacies are created by the organiser, so a candidacy
+		// audience would be meaningless and is deliberately not stored.
+		if !manualCandidacies {
+			if err := replaceAudiences(tx, election.UUID, models.AudienceKindCandidacy, candidateGroupUUIDs); err != nil {
+				return err
+			}
+		}
+
+		return tx.Preload("Audiences").Where("uuid = ?", election.UUID).First(&election).Error
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	if err := s.db.Create(election).Error; err != nil {
-		return nil, fmt.Errorf("failed to create election: %w", err)
-	}
-
-	return election, nil
+	return &election, nil
 }
 
 func (s *ElectionService) GetElection(electionUUID uuid.UUID) (*models.Election, error) {
 	var election models.Election
-	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+	if err := s.db.Preload("Audiences").Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrElectionNotFound
 		}
@@ -49,13 +70,25 @@ func (s *ElectionService) GetElection(electionUUID uuid.UUID) (*models.Election,
 
 func (s *ElectionService) ListElections() ([]*models.Election, error) {
 	var elections []*models.Election
-	if err := s.db.Find(&elections).Error; err != nil {
+	if err := s.db.Preload("Audiences").Find(&elections).Error; err != nil {
 		return nil, fmt.Errorf("failed to list elections: %w", err)
 	}
 	return elections, nil
 }
 
-func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, title, description *string, isLiveResults *bool, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
+// UpdateElectionParams keeps the optional update fields explicit. A nil
+// audience slice means "leave unchanged"; an empty non-nil slice means "open to
+// everyone".
+type UpdateElectionParams struct {
+	Title               *string
+	Description         *string
+	IsLiveResults       *bool
+	VoterGroupUUIDs     *[]uuid.UUID
+	CandidateGroupUUIDs *[]uuid.UUID
+	ApplyToGroup        bool
+}
+
+func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateElectionParams, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
 	var election models.Election
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
@@ -72,14 +105,14 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, title, descript
 		}
 
 		updates := make(map[string]interface{})
-		if title != nil {
-			updates["title"] = *title
+		if params.Title != nil {
+			updates["title"] = *params.Title
 		}
-		if description != nil {
-			updates["description"] = *description
+		if params.Description != nil {
+			updates["description"] = *params.Description
 		}
-		if isLiveResults != nil {
-			updates["is_live_results"] = *isLiveResults
+		if params.IsLiveResults != nil {
+			updates["is_live_results"] = *params.IsLiveResults
 		}
 
 		if len(updates) > 0 {
@@ -88,9 +121,38 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, title, descript
 			}
 		}
 
+		if params.VoterGroupUUIDs != nil || params.CandidateGroupUUIDs != nil {
+			targets := []uuid.UUID{election.UUID}
+			if params.ApplyToGroup && election.GroupUUID != nil {
+				var groupElections []models.Election
+				if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+					Where("group_uuid = ?", *election.GroupUUID).
+					Find(&groupElections).Error; err != nil {
+					return fmt.Errorf("failed to load group elections: %w", err)
+				}
+				targets = make([]uuid.UUID, 0, len(groupElections))
+				for _, item := range groupElections {
+					targets = append(targets, item.UUID)
+				}
+			}
+
+			for _, targetUUID := range targets {
+				if params.VoterGroupUUIDs != nil {
+					if err := replaceAudiences(tx, targetUUID, models.AudienceKindVote, *params.VoterGroupUUIDs); err != nil {
+						return err
+					}
+				}
+				if params.CandidateGroupUUIDs != nil {
+					if err := replaceAudiences(tx, targetUUID, models.AudienceKindCandidacy, *params.CandidateGroupUUIDs); err != nil {
+						return err
+					}
+				}
+			}
+		}
+
 		// Reload once, inside the transaction, so the returned row matches what
 		// was stored without a second racing query.
-		if err := tx.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+		if err := tx.Preload("Audiences").Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 			return fmt.Errorf("failed to refresh election: %w", err)
 		}
 		return nil
@@ -153,7 +215,9 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 		if err := tx.Model(&election).Update("is_open", isOpen).Error; err != nil {
 			return fmt.Errorf("failed to update election status: %w", err)
 		}
-		election.IsOpen = isOpen
+		if err := tx.Preload("Audiences").Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			return fmt.Errorf("failed to refresh election: %w", err)
+		}
 		return nil
 	})
 	if err != nil {
@@ -173,24 +237,30 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 	}
 
 	type voteResult struct {
-		CandidacyUUID uuid.UUID `gorm:"column:candidacy_uuid"`
-		CandidateName string    `gorm:"column:candidate_name"`
-		VoteCount     int       `gorm:"column:vote_count"`
+		CandidacyUUID uuid.UUID  `gorm:"column:candidacy_uuid"`
+		CandidateName string     `gorm:"column:candidate_name"`
+		VoteCount     int        `gorm:"column:vote_count"`
+		HasLogo       bool       `gorm:"column:has_logo"`
+		LogoUpdatedAt *time.Time `gorm:"column:logo_updated_at"`
 	}
 
 	var rows []voteResult
 
 	// The deleted_at filters are explicit because this is a raw query: without
 	// them a withdrawn candidacy (soft-deleted) would still receive a result
-	// line with zero votes.
+	// line with zero votes. The LEFT JOIN keeps manually created candidates,
+	// which have no user row, and COALESCE uses their stored name instead.
 	err := s.db.Raw(`
 		SELECT
 			c.uuid AS candidacy_uuid,
-			u.name AS candidate_name,
-			COALESCE(vc.vote_count, 0) AS vote_count
+			COALESCE(u.name, c.name) AS candidate_name,
+			COALESCE(vc.vote_count, 0) AS vote_count,
+			(cl.candidacy_uuid IS NOT NULL) AS has_logo,
+			cl.updated_at AS logo_updated_at
 		FROM candidacies c
-		JOIN users u ON c.user_uuid = u.uuid AND u.deleted_at IS NULL
+		LEFT JOIN users u ON c.user_uuid = u.uuid AND u.deleted_at IS NULL
 		LEFT JOIN vote_counts vc ON c.uuid = vc.candidacy_uuid
+		LEFT JOIN candidacy_logos cl ON c.uuid = cl.candidacy_uuid
 		WHERE c.election_uuid = ? AND c.deleted_at IS NULL
 		ORDER BY vote_count DESC, candidate_name ASC
 	`, electionUUID).Scan(&rows).Error
@@ -214,6 +284,8 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 			CandidateName: row.CandidateName,
 			VoteCount:     row.VoteCount,
 			Percentage:    percentage,
+			HasLogo:       row.HasLogo,
+			LogoUpdatedAt: row.LogoUpdatedAt,
 		}
 	}
 

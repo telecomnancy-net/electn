@@ -39,13 +39,22 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 		isLiveResults = *req.IsLiveResults
 	}
 
+	manualCandidacies := req.ManualCandidacies != nil && *req.ManualCandidacies
+
 	election, err := s.electionService.CreateElection(
 		req.Title,
 		description,
 		currentUserUUID,
 		isLiveResults,
+		manualCandidacies,
+		uuidSlice(req.VoterGroupUuids),
+		uuidSlice(req.CandidateGroupUuids),
 	)
 	if err != nil {
+		if errors.Is(err, services.ErrUserGroupNotFound) {
+			return api.PostElections400JSONResponse(apiError("invalid_group", "One of the selected groups does not exist")).
+				VisitPostElectionsResponse(c.Response())
+		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create election"))
 	}
 
@@ -65,11 +74,24 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 		return unauthorized(c)
 	}
 
+	params := services.UpdateElectionParams{
+		Title:         req.Title,
+		Description:   req.Description,
+		IsLiveResults: req.IsLiveResults,
+		ApplyToGroup:  req.ApplyToGroup != nil && *req.ApplyToGroup,
+	}
+	if req.VoterGroupUuids != nil {
+		groups := uuidSlice(req.VoterGroupUuids)
+		params.VoterGroupUUIDs = &groups
+	}
+	if req.CandidateGroupUuids != nil {
+		groups := uuidSlice(req.CandidateGroupUuids)
+		params.CandidateGroupUUIDs = &groups
+	}
+
 	election, err := s.electionService.UpdateElection(
 		uuid.UUID(electionUuid),
-		req.Title,
-		req.Description,
-		req.IsLiveResults,
+		params,
 		currentUserUUID,
 		isAdmin,
 	)
@@ -80,6 +102,9 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 				VisitPutElectionResponse(c.Response())
 		case errors.Is(err, services.ErrForbidden):
 			return api.PutElection403JSONResponse(apiError("forbidden", "Admin or creator access required")).
+				VisitPutElectionResponse(c.Response())
+		case errors.Is(err, services.ErrUserGroupNotFound):
+			return api.PutElection400JSONResponse(apiError("invalid_group", "One of the selected groups does not exist")).
 				VisitPutElectionResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update election"))

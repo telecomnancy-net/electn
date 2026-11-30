@@ -55,13 +55,21 @@ func newTestDB(t *testing.T) *gorm.DB {
 
 	if err := db.AutoMigrate(
 		&models.User{},
+		&models.UserGroup{},
+		&models.UserGroupMember{},
 		&models.ElectionGroup{},
 		&models.Election{},
+		&models.ElectionAudience{},
 		&models.Candidacy{},
+		&models.CandidacyLogo{},
 		&models.UserVoteTracking{},
 		&models.VoteCount{},
 	); err != nil {
 		t.Fatalf("migrate test schema: %v", err)
+	}
+
+	if err := db.Exec("ALTER TABLE candidacies ALTER COLUMN user_uuid DROP NOT NULL").Error; err != nil {
+		t.Fatalf("relax candidacies.user_uuid: %v", err)
 	}
 
 	resetTestDB(t, db)
@@ -70,7 +78,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 
 func resetTestDB(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	const truncate = `TRUNCATE TABLE users, election_groups, elections, candidacies, user_vote_trackings, vote_counts RESTART IDENTITY CASCADE`
+	const truncate = `TRUNCATE TABLE users, user_groups, user_group_members, election_groups, elections, election_audiences, candidacies, candidacy_logos, user_vote_trackings, vote_counts RESTART IDENTITY CASCADE`
 	if err := db.Exec(truncate).Error; err != nil {
 		t.Fatalf("truncate test tables: %v", err)
 	}
@@ -128,7 +136,7 @@ func createCandidacy(t *testing.T, db *gorm.DB, election *models.Election, user 
 	t.Helper()
 	candidacy := &models.Candidacy{
 		ElectionUUID: election.UUID,
-		UserUUID:     user.UUID,
+		UserUUID:     &user.UUID,
 	}
 	if err := db.Create(candidacy).Error; err != nil {
 		t.Fatalf("create candidacy: %v", err)
