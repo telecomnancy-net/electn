@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { normalizeElection } from '$lib/domain';
 import { apiFetch, readApiError } from '$lib/server/api';
 import { requireAdmin } from '$lib/server/auth';
+import { loadUserGroups } from '$lib/server/user-groups';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -12,8 +13,17 @@ export const load: PageServerLoad = async (event) => {
 	if (!response.ok) {
 		throw error(502, await readApiError(response));
 	}
-	return { election: normalizeElection(await response.json()) };
+	const [election, userGroups] = await Promise.all([
+		response.json().then(normalizeElection),
+		loadUserGroups(event)
+	]);
+	return { election, userGroups };
 };
+
+function selectedAudience(form: FormData, name: string): string[] {
+	if (String(form.get(`${name}_mode`) ?? 'all') !== 'groups') return [];
+	return form.getAll(name).map(String).filter(Boolean);
+}
 
 export const actions: Actions = {
 	default: async (event) => {
@@ -23,13 +33,19 @@ export const actions: Actions = {
 		const title = String(form.get('title') ?? '').trim();
 		const description = String(form.get('description') ?? '').trim();
 		const isLiveResults = form.get('is_live_results') === 'on';
+		const applyToGroup = form.get('apply_to_group') === 'on';
+		const voterGroups = selectedAudience(form, 'voter_group_uuids');
+		const candidateGroups = selectedAudience(form, 'candidate_group_uuids');
 
 		if (!title) {
 			return fail(400, {
 				message: 'Le titre est obligatoire.',
 				title,
 				description,
-				isLiveResults
+				isLiveResults,
+				applyToGroup,
+				voterGroups,
+				candidateGroups
 			});
 		}
 
@@ -39,7 +55,10 @@ export const actions: Actions = {
 			body: JSON.stringify({
 				title,
 				description,
-				is_live_results: isLiveResults
+				is_live_results: isLiveResults,
+				apply_to_group: applyToGroup,
+				voter_group_uuids: voterGroups,
+				candidate_group_uuids: candidateGroups
 			})
 		});
 
@@ -48,7 +67,10 @@ export const actions: Actions = {
 				message: await readApiError(response),
 				title,
 				description,
-				isLiveResults
+				isLiveResults,
+				applyToGroup,
+				voterGroups,
+				candidateGroups
 			});
 		}
 

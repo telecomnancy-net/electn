@@ -1,7 +1,17 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, readApiError } from '$lib/server/api';
 import { requireAdmin } from '$lib/server/auth';
-import type { Actions } from './$types';
+import { loadUserGroups } from '$lib/server/user-groups';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async (event) => {
+	return { userGroups: await loadUserGroups(event) };
+};
+
+function selectedAudience(form: FormData, name: string): string[] {
+	if (String(form.get(`${name}_mode`) ?? 'all') !== 'groups') return [];
+	return form.getAll(name).map(String).filter(Boolean);
+}
 
 export const actions: Actions = {
 	default: async (event) => {
@@ -12,6 +22,11 @@ export const actions: Actions = {
 		const description = String(form.get('description') ?? '').trim();
 		const isLiveResults = form.get('is_live_results') === 'on';
 		const isGroup = form.get('is_group') === 'on';
+		const manualCandidacies = form.get('manual_candidacies') === 'on';
+		const voterGroups = selectedAudience(form, 'voter_group_uuids');
+		const candidateGroups = manualCandidacies
+			? []
+			: selectedAudience(form, 'candidate_group_uuids');
 
 		if (!title) {
 			return fail(400, {
@@ -19,7 +34,10 @@ export const actions: Actions = {
 				title,
 				description,
 				isLiveResults,
-				isGroup
+				isGroup,
+				manualCandidacies,
+				voterGroups,
+				candidateGroups
 			});
 		}
 
@@ -29,7 +47,10 @@ export const actions: Actions = {
 			body: JSON.stringify({
 				title,
 				description,
-				is_live_results: isLiveResults
+				is_live_results: isLiveResults,
+				manual_candidacies: manualCandidacies,
+				voter_group_uuids: voterGroups,
+				candidate_group_uuids: candidateGroups
 			})
 		});
 
@@ -39,7 +60,10 @@ export const actions: Actions = {
 				title,
 				description,
 				isLiveResults,
-				isGroup
+				isGroup,
+				manualCandidacies,
+				voterGroups,
+				candidateGroups
 			});
 		}
 

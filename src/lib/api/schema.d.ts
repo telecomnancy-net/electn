@@ -161,6 +161,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/elections/{electionUuid}/candidacies/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a manually created candidate (admin or election creator) */
+        post: operations["postElectionManualCandidacy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elections/{electionUuid}/candidacies/{candidacyUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a manually created candidate (admin or election creator) */
+        delete: operations["deleteElectionCandidacy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elections/{electionUuid}/candidacies/{candidacyUuid}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or replace a candidate logo (admin or election creator) */
+        put: operations["putCandidacyLogo"];
+        post?: never;
+        /** Remove a candidate logo (admin or election creator) */
+        delete: operations["deleteCandidacyLogo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/candidacies/{candidacyUuid}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a candidate logo (public) */
+        get: operations["getCandidacyLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/elections/{electionUuid}/vote": {
         parameters: {
             query?: never;
@@ -171,7 +240,7 @@ export interface paths {
         /** Get if the user has voted for this election */
         get: operations["getElectionVote"];
         put?: never;
-        /** Vote for a candidate in an election */
+        /** Vote for a candidate or cast a blank vote */
         post: operations["postElectionVote"];
         delete?: never;
         options?: never;
@@ -205,6 +274,23 @@ export interface paths {
         };
         /** Get live election results (if enabled) */
         get: operations["getElectionLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/elections/{electionUuid}/eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the current user's voting and candidacy eligibility */
+        get: operations["getElectionEligibility"];
         put?: never;
         post?: never;
         delete?: never;
@@ -266,6 +352,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/user-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all user groups (admin only) */
+        get: operations["getUserGroups"];
+        put?: never;
+        /** Create an empty user group (admin only) */
+        post: operations["postUserGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user-groups/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a group from a CSV or add CSV members to an existing group (admin only) */
+        post: operations["postUserGroupsImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user-groups/{groupUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a user group (admin only) */
+        get: operations["getUserGroup"];
+        /** Update a user group (admin only) */
+        put: operations["putUserGroup"];
+        post?: never;
+        /** Delete a user group (admin only) */
+        delete: operations["deleteUserGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user-groups/{groupUuid}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List members of a user group (admin only) */
+        get: operations["getUserGroupMembers"];
+        put?: never;
+        /** Add members to a user group (admin only) */
+        post: operations["postUserGroupMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/user-groups/{groupUuid}/members/{userUuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a member from a user group (admin only) */
+        delete: operations["deleteUserGroupMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List and search accounts (admin only) */
+        get: operations["getUsers"];
+        put?: never;
+        /** Pre-create an account from an email address (admin only) */
+        post: operations["postUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pre-create accounts from a CSV (admin only) */
+        post: operations["postUsersImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -277,6 +487,11 @@ export interface components {
             readonly email?: string;
             readonly name?: string;
             readonly is_admin?: boolean;
+            /**
+             * Format: date-time
+             * @description Null until the account is claimed through Google OAuth.
+             */
+            readonly last_login_at?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -286,6 +501,105 @@ export interface components {
             user?: components["schemas"]["User"];
             session_id?: string;
         };
+        UserGroup: {
+            /** Format: uuid */
+            readonly uuid?: string;
+            name?: string;
+            description?: string;
+            /** Format: uuid */
+            readonly created_by_uuid?: string;
+            /** Format: int64 */
+            readonly member_count?: number;
+            /** Format: int64 */
+            readonly election_count?: number;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        UserGroupMember: {
+            /** Format: uuid */
+            readonly user_uuid?: string;
+            /** Format: email */
+            readonly email?: string;
+            readonly name?: string;
+            /** Format: date-time */
+            readonly added_at?: string;
+            /** Format: date-time */
+            readonly last_login_at?: string;
+        };
+        UserImportItem: {
+            /** Format: email */
+            email: string;
+            name?: string;
+            /** @description Optional CSV line number used in import reports. */
+            line?: number;
+        };
+        ImportSkip: {
+            line?: number;
+            email?: string;
+            /** @description invalid_email, missing_email, duplicate_email, ... */
+            reason?: string;
+        };
+        UserImportReport: {
+            total_rows?: number;
+            created_users?: number;
+            existing_users?: number;
+            added_members?: number;
+            already_members?: number;
+            skipped?: components["schemas"]["ImportSkip"][];
+        };
+        CreateUserGroupRequest: {
+            name: string;
+            description?: string;
+        };
+        UpdateUserGroupRequest: {
+            name?: string;
+            description?: string;
+        };
+        AddUserGroupMembersRequest: {
+            members: components["schemas"]["UserImportItem"][];
+        };
+        ImportUserGroupRequest: {
+            /**
+             * Format: uuid
+             * @description Add the CSV members to this existing group. Omit to create a new group.
+             */
+            group_uuid?: string;
+            /** @description Required when group_uuid is omitted. */
+            name?: string;
+            description?: string;
+            /** @description UTF-8 CSV content with an email column and an optional name column. */
+            csv: string;
+        };
+        ImportUserGroupResponse: {
+            group?: components["schemas"]["UserGroup"];
+            report?: components["schemas"]["UserImportReport"];
+        };
+        CreateUserRequest: {
+            /** Format: email */
+            email: string;
+            name?: string;
+            /** @default false */
+            is_admin: boolean;
+        };
+        CreateUserResponse: {
+            user?: components["schemas"]["User"];
+            created?: boolean;
+        };
+        ImportUsersRequest: {
+            /** @description UTF-8 CSV content with an email column and an optional name column. */
+            csv: string;
+        };
+        ElectionEligibility: {
+            is_open?: boolean;
+            voter_restricted?: boolean;
+            candidate_restricted?: boolean;
+            is_voter?: boolean;
+            is_candidate?: boolean;
+            can_vote?: boolean;
+            can_candidacy?: boolean;
+        };
         Election: {
             /** Format: uuid */
             readonly uuid?: string;
@@ -293,6 +607,8 @@ export interface components {
             description?: string;
             readonly is_open?: boolean;
             is_live_results?: boolean;
+            /** @description When true, the organiser creates the candidates and users cannot submit a candidacy. */
+            readonly manual_candidacies?: boolean;
             /**
              * Format: uuid
              * @description UUID of the election group when this election belongs to a club
@@ -300,6 +616,10 @@ export interface components {
             group_uuid?: string;
             /** @description Role of this election inside its group (president, secretary, treasurer) */
             role?: string;
+            /** @description Groups allowed to vote. Empty means the election is open to everyone. */
+            readonly voter_group_uuids?: string[];
+            /** @description Groups allowed to submit a candidacy. Empty means open to everyone. */
+            readonly candidate_group_uuids?: string[];
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -325,30 +645,80 @@ export interface components {
             description?: string;
             /** @default false */
             is_live_results: boolean;
+            /**
+             * @description Create the candidates manually instead of letting users submit a candidacy.
+             * @default false
+             */
+            manual_candidacies: boolean;
+            /** @description Groups allowed to vote in all three club elections. Empty means open to everyone. */
+            voter_group_uuids?: string[];
+            /** @description Groups allowed to submit a candidacy in all three club elections. */
+            candidate_group_uuids?: string[];
         };
         CreateElectionRequest: {
             title: string;
             description?: string;
             /** @default false */
             is_live_results: boolean;
+            /**
+             * @description Create the candidates manually instead of letting users submit a candidacy.
+             * @default false
+             */
+            manual_candidacies: boolean;
+            /** @description Groups allowed to vote. Empty means open to everyone. */
+            voter_group_uuids?: string[];
+            /** @description Groups allowed to submit a candidacy. Empty means open to everyone. */
+            candidate_group_uuids?: string[];
         };
         UpdateElectionRequest: {
             title?: string;
             description?: string;
             is_live_results?: boolean;
+            /** @description Replace the voting audience. Omit to leave it unchanged; empty means open to everyone. */
+            voter_group_uuids?: string[];
+            /** @description Replace the candidacy audience. Omit to leave it unchanged; empty means open to everyone. */
+            candidate_group_uuids?: string[];
+            /**
+             * @description When the election belongs to a club, apply the audience changes to all three elections.
+             * @default false
+             */
+            apply_to_group: boolean;
         };
         Candidacy: {
             /** Format: uuid */
             readonly uuid?: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Absent when the candidate was created manually by the organiser.
+             */
             readonly user_uuid?: string;
             /** Format: uuid */
             readonly election_uuid?: string;
             readonly user_name?: string;
+            /** @description Entity name for a manually created candidate. */
+            readonly name?: string;
             /** @description Optional message attached to the candidacy */
             message?: string;
+            readonly has_logo?: boolean;
+            /** Format: date-time */
+            readonly logo_updated_at?: string;
             /** Format: date-time */
             readonly created_at?: string;
+        };
+        CreateManualCandidacyRequest: {
+            name: string;
+            /** @description Optional description shown to voters */
+            message?: string;
+            logo?: components["schemas"]["CandidacyLogoUpload"];
+        };
+        CandidacyLogoUpload: {
+            /**
+             * Format: byte
+             * @description Base64-encoded PNG, JPEG or WebP image (256 KB maximum).
+             */
+            data: string;
+            /** @description Ignored; the real format is detected from the image bytes. */
+            content_type?: string;
         };
         SubmitCandidacyRequest: {
             /** @description Optional message attached to the candidacy */
@@ -360,15 +730,23 @@ export interface components {
             election_title?: string;
             /** Format: int32 */
             total_votes?: number;
-            results?: {
-                /** Format: uuid */
-                candidacy_uuid?: string;
-                candidate_name?: string;
-                /** Format: int32 */
-                vote_count?: number;
-                /** Format: float */
-                percentage?: number;
-            }[];
+            /** Format: int32 */
+            blank_votes?: number;
+            /** Format: float */
+            blank_percentage?: number;
+            results?: components["schemas"]["ElectionResult"][];
+        };
+        ElectionResult: {
+            /** Format: uuid */
+            candidacy_uuid?: string;
+            candidate_name?: string;
+            /** Format: int32 */
+            vote_count?: number;
+            /** Format: float */
+            percentage?: number;
+            has_logo?: boolean;
+            /** Format: date-time */
+            logo_updated_at?: string;
         };
         Error: {
             error?: string;
@@ -842,7 +1220,326 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The user is not a member of an allowed voting group */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Election not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postElectionManualCandidacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateManualCandidacyRequest"];
+            };
+        };
+        responses: {
+            /** @description Candidate created successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidacy"];
+                };
+            };
+            /** @description Invalid name, invalid logo, or election already open */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin or election creator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A candidate with this name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteElectionCandidacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+                candidacyUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Candidate removed successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The election is open or uses account candidacies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin or election creator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election or candidacy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The election is already open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putCandidacyLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+                candidacyUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidacyLogoUpload"];
+            };
+        };
+        responses: {
+            /** @description Logo stored successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unsupported image, image too large, or election already open */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin or election creator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election or candidacy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The election is already open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteCandidacyLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+                candidacyUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Logo removed successfully */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The election is open or uses account candidacies */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin or election creator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election, candidacy or logo not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The election is already open */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCandidacyLogo: {
+        parameters: {
+            query?: {
+                /** @description Cache-busting version, usually logo_updated_at. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                candidacyUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Candidate logo image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Candidacy or logo not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -873,6 +1570,8 @@ export interface operations {
                     "application/json": {
                         /** @description Whether the user has voted for this election */
                         hasVoted?: boolean;
+                        /** @description Whether the recorded vote is a blank vote */
+                        is_blank?: boolean;
                     };
                 };
             };
@@ -910,9 +1609,14 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description UUID of the candidate to vote for
+                     * @description UUID of the candidate to vote for. Omit when blank_vote is true.
                      */
                     candidacy_uuid?: string;
+                    /**
+                     * @description Cast a blank vote. Mutually exclusive with candidacy_uuid.
+                     * @default false
+                     */
+                    blank_vote?: boolean;
                 };
             };
         };
@@ -924,7 +1628,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Cannot vote (election closed, already voted, etc.) */
+            /** @description Invalid request (candidacy_uuid and blank_vote are both set or both missing) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -942,8 +1646,26 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The user is not a member of an allowed candidacy group */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Election or candidacy not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict (already voted or election closed) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1013,7 +1735,56 @@ export interface operations {
                     "application/json": components["schemas"]["ElectionResults"];
                 };
             };
-            /** @description Election not found or live results disabled */
+            /** @description Live results are not enabled for this election */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getElectionEligibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eligibility for the current user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ElectionEligibility"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1194,6 +1965,558 @@ export interface operations {
             };
             /** @description Election group not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUserGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of user groups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups?: components["schemas"]["UserGroup"][];
+                    };
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postUserGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description User group created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserGroup"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A group with this name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postUserGroupsImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportUserGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Import report. The group is omitted when no row was valid and no group was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUserGroupResponse"];
+                };
+            };
+            /** @description Invalid CSV or missing group name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Target group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A group with this name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUserGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User group details */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserGroup"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putUserGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description User group updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserGroup"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A group with this name already exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteUserGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description User group deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is used by an election and cannot be deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUserGroupMembers: {
+        parameters: {
+            query?: {
+                query?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                groupUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        members?: components["schemas"]["UserGroupMember"][];
+                        /** Format: int64 */
+                        total?: number;
+                    };
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postUserGroupMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddUserGroupMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description Members added and import report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportReport"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description User group not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteUserGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupUuid: string;
+                userUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Group or member not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getUsers: {
+        parameters: {
+            query?: {
+                query?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        users?: components["schemas"]["User"][];
+                        /** Format: int64 */
+                        total?: number;
+                    };
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Account returned (created is false when it already existed) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateUserResponse"];
+                };
+            };
+            /** @description Invalid email */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postUsersImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportUsersRequest"];
+            };
+        };
+        responses: {
+            /** @description Import report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportReport"];
+                };
+            };
+            /** @description Invalid CSV */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Admin access required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

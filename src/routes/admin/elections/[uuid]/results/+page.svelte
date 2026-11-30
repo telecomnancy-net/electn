@@ -25,5 +25,10 @@
 </header>
 
 <div class="card mt-6 p-6">
-	<ResultsBars results={data.results.results} totalVotes={data.results.totalVotes} />
+	<ResultsBars
+		results={data.results.results}
+		totalVotes={data.results.totalVotes}
+		blankVotes={data.results.blankVotes}
+		blankPercentage={data.results.blankPercentage}
+	/>
 </div>

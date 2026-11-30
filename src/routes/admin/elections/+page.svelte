@@ -2,7 +2,14 @@
 	import Alert from '$lib/components/Alert.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import { formatDate, groupIsOpen, roleLabel, standaloneElections } from '$lib/domain';
+	import {
+		formatDate,
+		audienceSummary,
+		candidateAudienceSummary,
+		groupIsOpen,
+		roleLabel,
+		standaloneElections
+	} from '$lib/domain';
 
 	let { data, form } = $props();
 
@@ -97,6 +104,14 @@
 											<a href={`/admin/elections/${election.uuid}/edit`} class="link font-medium">
 												Modifier
 											</a>
+											{#if election.manualCandidacies}
+												<a
+													href={`/admin/elections/${election.uuid}/candidacies`}
+													class="link font-medium"
+												>
+													Candidats
+												</a>
+											{/if}
 											<a
 												href={`/admin/elections/${election.uuid}/results`}
 												class="link font-medium"
@@ -104,6 +119,10 @@
 												Résultats
 											</a>
 										</span>
+									</li>
+									<li class="py-1 text-xs text-muted">
+										Vote : {audienceSummary(data.userGroups, election.voterGroupUuids)} · Candidatures
+										: {candidateAudienceSummary(election, data.userGroups)}
 									</li>
 								{/each}
 							</ul>
@@ -128,6 +147,10 @@
 									<p class="mt-1 text-xs text-muted">
 										{formatDate(election.createdAt)} · {election.uuid}
 									</p>
+									<p class="mt-1 text-xs text-muted">
+										Vote : {audienceSummary(data.userGroups, election.voterGroupUuids)} · Candidatures
+										: {candidateAudienceSummary(election, data.userGroups)}
+									</p>
 								</div>
 
 								<div class="flex flex-wrap items-center gap-2">
@@ -142,6 +165,15 @@
 									<a href={`/admin/elections/${election.uuid}/edit`} class="btn btn-outline btn-sm">
 										Modifier
 									</a>
+
+									{#if election.manualCandidacies}
+										<a
+											href={`/admin/elections/${election.uuid}/candidacies`}
+											class="btn btn-outline btn-sm"
+										>
+											Candidats
+										</a>
+									{/if}
 
 									<a
 										href={`/admin/elections/${election.uuid}/results`}

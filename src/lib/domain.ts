@@ -1,12 +1,17 @@
 import type {
 	Candidacy,
 	Election,
+	ElectionEligibility,
 	ElectionGroup,
 	ElectionPhase,
 	ElectionResults,
 	ElectionRole,
+	ImportSkip,
 	ResultRow,
-	User
+	User,
+	UserGroup,
+	UserGroupMember,
+	UserImportReport
 } from './types';
 
 type Raw = Record<string, unknown>;
@@ -23,13 +28,19 @@ function num(value: unknown): number {
 	return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+function stringArray(value: unknown): string[] {
+	if (!Array.isArray(value)) return [];
+	return value.map(text).filter((item) => item !== '');
+}
+
 export function normalizeUser(raw: unknown): User {
 	const data = (raw ?? {}) as Raw;
 	return {
 		uuid: text(data.uuid),
 		email: text(data.email),
 		name: text(data.name),
-		isAdmin: bool(data.is_admin)
+		isAdmin: bool(data.is_admin),
+		lastLoginAt: text(data.last_login_at)
 	};
 }
 
@@ -41,11 +52,74 @@ export function normalizeElection(raw: unknown): Election {
 		description: text(data.description),
 		isOpen: bool(data.is_open),
 		isLiveResults: bool(data.is_live_results),
+		manualCandidacies: bool(data.manual_candidacies),
 		groupUuid: text(data.group_uuid),
 		role: normalizeRole(data.role),
+		voterGroupUuids: stringArray(data.voter_group_uuids),
+		candidateGroupUuids: stringArray(data.candidate_group_uuids),
 		createdByUuid: text(data.created_by_uuid),
 		createdAt: text(data.created_at),
 		updatedAt: text(data.updated_at)
+	};
+}
+
+export function normalizeUserGroup(raw: unknown): UserGroup {
+	const data = (raw ?? {}) as Raw;
+	return {
+		uuid: text(data.uuid),
+		name: text(data.name),
+		description: text(data.description),
+		createdByUuid: text(data.created_by_uuid),
+		memberCount: num(data.member_count),
+		electionCount: num(data.election_count),
+		createdAt: text(data.created_at),
+		updatedAt: text(data.updated_at)
+	};
+}
+
+export function normalizeUserGroupMember(raw: unknown): UserGroupMember {
+	const data = (raw ?? {}) as Raw;
+	return {
+		userUuid: text(data.user_uuid),
+		email: text(data.email),
+		name: text(data.name),
+		addedAt: text(data.added_at),
+		lastLoginAt: text(data.last_login_at)
+	};
+}
+
+export function normalizeImportSkip(raw: unknown): ImportSkip {
+	const data = (raw ?? {}) as Raw;
+	return {
+		line: num(data.line),
+		email: text(data.email),
+		reason: text(data.reason)
+	};
+}
+
+export function normalizeImportReport(raw: unknown): UserImportReport {
+	const data = (raw ?? {}) as Raw;
+	const skipped = Array.isArray(data.skipped) ? data.skipped.map(normalizeImportSkip) : [];
+	return {
+		totalRows: num(data.total_rows),
+		createdUsers: num(data.created_users),
+		existingUsers: num(data.existing_users),
+		addedMembers: num(data.added_members),
+		alreadyMembers: num(data.already_members),
+		skipped
+	};
+}
+
+export function normalizeEligibility(raw: unknown): ElectionEligibility {
+	const data = (raw ?? {}) as Raw;
+	return {
+		isOpen: bool(data.is_open),
+		voterRestricted: bool(data.voter_restricted),
+		candidateRestricted: bool(data.candidate_restricted),
+		isVoter: bool(data.is_voter),
+		isCandidate: bool(data.is_candidate),
+		canVote: bool(data.can_vote),
+		canCandidacy: bool(data.can_candidacy)
 	};
 }
 
@@ -100,7 +174,10 @@ export function normalizeCandidacy(raw: unknown): Candidacy {
 		userUuid: text(data.user_uuid),
 		electionUuid: text(data.election_uuid),
 		userName: text(data.user_name),
+		name: text(data.name),
 		message: text(data.message),
+		hasLogo: bool(data.has_logo),
+		logoUpdatedAt: text(data.logo_updated_at),
 		createdAt: text(data.created_at)
 	};
 }
@@ -112,13 +189,17 @@ export function normalizeResults(raw: unknown): ElectionResults {
 		electionUuid: text(data.election_uuid),
 		electionTitle: text(data.election_title),
 		totalVotes: num(data.total_votes),
+		blankVotes: num(data.blank_votes),
+		blankPercentage: num(data.blank_percentage),
 		results: rows.map((row): ResultRow => {
 			const item = (row ?? {}) as Raw;
 			return {
 				candidacyUuid: text(item.candidacy_uuid),
 				candidateName: text(item.candidate_name),
 				voteCount: num(item.vote_count),
-				percentage: num(item.percentage)
+				percentage: num(item.percentage),
+				hasLogo: bool(item.has_logo),
+				logoUpdatedAt: text(item.logo_updated_at)
 			};
 		})
 	};
@@ -141,6 +222,26 @@ export function myCandidacy(candidacies: Candidacy[], user: User | null): Candid
 	return candidacies.find((candidacy) => candidacy.userUuid === user.uuid);
 }
 
+// candidacyDisplayName picks the entity name for a manually created candidate
+// and falls back to the account name for a user candidacy.
+export function candidacyDisplayName(candidacy: Candidacy): string {
+	return candidacy.name || candidacy.userName || 'Candidat';
+}
+
+export function logoUrl(uuid: string, hasLogo: boolean, logoUpdatedAt: string): string {
+	if (!hasLogo || !uuid) return '';
+	const version = logoUpdatedAt ? `?v=${encodeURIComponent(logoUpdatedAt)}` : '';
+	return `/api/candidacies/${uuid}/logo${version}`;
+}
+
+export function candidacyLogoUrl(candidacy: Candidacy): string {
+	return logoUrl(candidacy.uuid, candidacy.hasLogo, candidacy.logoUpdatedAt);
+}
+
+export function resultLogoUrl(row: ResultRow): string {
+	return logoUrl(row.candidacyUuid, row.hasLogo, row.logoUpdatedAt);
+}
+
 export function formatDate(value: string): string {
 	if (!value) return '';
 	const date = new Date(value);
@@ -153,4 +254,23 @@ export function formatDate(value: string): string {
 
 export function formatPercent(value: number): string {
 	return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+}
+
+// audienceSummary renders the group names allowed for one action. An empty
+// audience means the election is open to everyone.
+export function audienceSummary(groups: UserGroup[], groupUuids: string[]): string {
+	if (groupUuids.length === 0) return 'Tous';
+	const names = groupUuids.map(
+		(uuid) => groups.find((group) => group.uuid === uuid)?.name ?? 'Groupe supprimé'
+	);
+	return names.join(', ');
+}
+
+export function candidateAudienceSummary(election: Election, groups: UserGroup[]): string {
+	if (election.manualCandidacies) return "Désignés par l'organisateur";
+	return audienceSummary(groups, election.candidateGroupUuids);
+}
+
+export function isPreRegistered(user: User): boolean {
+	return !user.lastLoginAt;
 }

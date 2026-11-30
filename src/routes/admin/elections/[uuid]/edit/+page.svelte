@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Alert from '$lib/components/Alert.svelte';
+	import AudienceSelector from '$lib/components/AudienceSelector.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 
 	let { data, form } = $props();
@@ -10,6 +11,20 @@
 	const isLiveResults = $derived(
 		form && 'isLiveResults' in form ? form.isLiveResults === true : data.election.isLiveResults
 	);
+	const applyToGroup = $derived(
+		form && 'applyToGroup' in form ? form.applyToGroup === true : false
+	);
+	const voterGroups = $derived(
+		form && 'voterGroups' in form
+			? ((form.voterGroups as string[]) ?? [])
+			: data.election.voterGroupUuids
+	);
+	const candidateGroups = $derived(
+		form && 'candidateGroups' in form
+			? ((form.candidateGroups as string[]) ?? [])
+			: data.election.candidateGroupUuids
+	);
+	const manualCandidacies = $derived(data.election.manualCandidacies);
 </script>
 
 <svelte:head>
@@ -67,6 +82,62 @@
 			<span class="text-muted">Visibles pendant le scrutin.</span>
 		</span>
 	</label>
+
+	<div class="space-y-4 border-t border-line pt-5">
+		{#if data.election.isOpen}
+			<p class="text-sm text-amber-700 dark:text-amber-300">
+				Le scrutin est ouvert : modifier les groupes autorisés s'applique immédiatement. Les votes
+				déjà exprimés restent acquis.
+			</p>
+		{/if}
+
+		<AudienceSelector
+			legend="Qui peut voter ?"
+			name="voter_group_uuids"
+			groups={data.userGroups}
+			selected={voterGroups}
+		/>
+
+		{#if manualCandidacies}
+			<div class="border border-line bg-paper p-4 text-sm">
+				<p class="font-medium">Candidats désignés par l'organisateur</p>
+				<p class="mt-1 text-muted">
+					Les comptes ne peuvent pas déposer de candidature. Les candidats et leurs logos sont gérés
+					séparément.
+				</p>
+				<a
+					href={`/admin/elections/${data.election.uuid}/candidacies`}
+					class="link mt-2 inline-block font-medium"
+				>
+					Gérer les candidats
+				</a>
+			</div>
+		{:else}
+			<AudienceSelector
+				legend="Qui peut candidater ?"
+				name="candidate_group_uuids"
+				groups={data.userGroups}
+				selected={candidateGroups}
+			/>
+		{/if}
+
+		{#if data.election.groupUuid}
+			<label class="flex items-start gap-3 text-sm">
+				<input
+					type="checkbox"
+					name="apply_to_group"
+					checked={applyToGroup}
+					class="mt-0.5 h-4 w-4 accent-accent-600"
+				/>
+				<span>
+					<span class="block font-medium">Appliquer aux 3 scrutins du club</span>
+					<span class="text-muted">
+						Les mêmes groupes autorisés seront utilisés pour président, secrétaire et trésorier.
+					</span>
+				</span>
+			</label>
+		{/if}
+	</div>
 
 	<div class="flex flex-wrap gap-2 border-t border-line pt-5">
 		<button type="submit" class="btn btn-primary">Enregistrer</button>

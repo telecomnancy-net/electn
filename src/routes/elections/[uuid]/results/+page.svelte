@@ -73,7 +73,12 @@
 {/if}
 
 <div class="card mt-6 p-6">
-	<ResultsBars results={results.results} totalVotes={results.totalVotes} />
+	<ResultsBars
+		results={results.results}
+		totalVotes={results.totalVotes}
+		blankVotes={results.blankVotes}
+		blankPercentage={results.blankPercentage}
+	/>
 	{#if data.canPoll}
 		<p class="mt-5 border-t border-line pt-3 text-xs text-muted">
 			Actualisé automatiquement{#if lastUpdated}

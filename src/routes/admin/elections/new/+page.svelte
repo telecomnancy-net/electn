@@ -1,9 +1,25 @@
 <script lang="ts">
 	import Alert from '$lib/components/Alert.svelte';
+	import AudienceSelector from '$lib/components/AudienceSelector.svelte';
 
-	let { form } = $props();
+	let { data, form } = $props();
+
+	let isGroup = $state(false);
+	let manualCandidacies = $state(false);
+
+	$effect(() => {
+		if (!form) return;
+		if ('isGroup' in form) isGroup = form.isGroup === true;
+		if ('manualCandidacies' in form) manualCandidacies = form.manualCandidacies === true;
+	});
 
 	const errorMessage = $derived(form && 'message' in form ? (form.message as string) : '');
+	const voterGroups = $derived(
+		form && 'voterGroups' in form ? ((form.voterGroups as string[]) ?? []) : []
+	);
+	const candidateGroups = $derived(
+		form && 'candidateGroups' in form ? ((form.candidateGroups as string[]) ?? []) : []
+	);
 </script>
 
 <svelte:head>
@@ -50,7 +66,7 @@
 		<input
 			type="checkbox"
 			name="is_group"
-			checked={form?.isGroup === true}
+			bind:checked={isGroup}
 			class="mt-0.5 h-4 w-4 accent-accent-600"
 		/>
 		<span>
@@ -58,6 +74,22 @@
 			<span class="text-muted">
 				Crée trois scrutins : président, secrétaire et trésorier. Le titre saisi devient le nom du
 				club.
+			</span>
+		</span>
+	</label>
+
+	<label class="flex items-start gap-3 border border-line bg-paper p-4 text-sm">
+		<input
+			type="checkbox"
+			name="manual_candidacies"
+			bind:checked={manualCandidacies}
+			class="mt-0.5 h-4 w-4 accent-accent-600"
+		/>
+		<span>
+			<span class="block font-medium">Candidats désignés par l'organisateur</span>
+			<span class="text-muted">
+				Pour les élections où les candidats sont des entités sans compte. Vous ajouterez les
+				candidats et leurs logos après la création.
 			</span>
 		</span>
 	</label>
@@ -74,6 +106,36 @@
 			<span class="text-muted">Visibles pendant le scrutin.</span>
 		</span>
 	</label>
+
+	<div class="space-y-4 border-t border-line pt-5">
+		<p class="text-sm text-muted">
+			Qui peut agir ? Sans groupe sélectionné, l'action reste ouverte à toute personne connectée.
+			{#if isGroup}
+				Pour un club, ces choix s'appliquent aux trois scrutins.
+			{/if}
+		</p>
+
+		<AudienceSelector
+			legend="Qui peut voter ?"
+			name="voter_group_uuids"
+			groups={data.userGroups}
+			selected={voterGroups}
+		/>
+
+		{#if manualCandidacies}
+			<p class="border border-line bg-paper p-4 text-sm text-muted">
+				Les candidatures sont fermées aux comptes : seuls l'organisateur et les administrateurs
+				ajouteront les candidats depuis la page de gestion de l'élection.
+			</p>
+		{:else}
+			<AudienceSelector
+				legend="Qui peut candidater ?"
+				name="candidate_group_uuids"
+				groups={data.userGroups}
+				selected={candidateGroups}
+			/>
+		{/if}
+	</div>
 
 	<div class="flex flex-wrap gap-2 border-t border-line pt-5">
 		<button type="submit" class="btn btn-primary">Créer l'élection</button>

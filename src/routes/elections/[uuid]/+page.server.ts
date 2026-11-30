@@ -1,5 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { normalizeCandidacy, normalizeElection, normalizeElectionGroup } from '$lib/domain';
+import {
+	normalizeCandidacy,
+	normalizeElection,
+	normalizeElectionGroup,
+	normalizeEligibility
+} from '$lib/domain';
 import { apiFetch, apiJson, readApiError } from '$lib/server/api';
 import { requireUser } from '$lib/server/auth';
 import type { Actions, PageServerLoad } from './$types';
@@ -26,13 +31,25 @@ export const load: PageServerLoad = async (event) => {
 
 	const { user } = await parent();
 	let hasVoted = false;
+	let votedBlank = false;
+	let eligibility = null;
 	if (user) {
-		const votedResponse = await apiFetch(event, `/elections/${params.uuid}/vote`);
+		const [votedResponse, eligibilityResponse] = await Promise.all([
+			apiFetch(event, `/elections/${params.uuid}/vote`),
+			apiFetch(event, `/elections/${params.uuid}/eligibility`)
+		]);
+
 		if (votedResponse.ok) {
 			const payload = (await votedResponse.json().catch(() => null)) as {
 				hasVoted?: boolean;
+				is_blank?: boolean;
 			} | null;
 			hasVoted = payload?.hasVoted === true;
+			votedBlank = hasVoted && payload?.is_blank === true;
+		}
+
+		if (eligibilityResponse.ok) {
+			eligibility = normalizeEligibility(await eligibilityResponse.json().catch(() => null));
 		}
 	}
 
@@ -44,22 +61,24 @@ export const load: PageServerLoad = async (event) => {
 		}
 	}
 
-	return { election, candidacies, hasVoted, group };
+	return { election, candidacies, hasVoted, votedBlank, eligibility, group };
 };
 
 export const actions: Actions = {
 	vote: async (event) => {
 		await requireUser(event);
 		const form = await event.request.formData();
-		const candidacyUuid = form.get('candidacy_uuid');
+		const blankVote = form.get('blank_vote') === 'on';
+		const candidacyValue = form.get('candidacy_uuid');
+		const candidacyUuid = typeof candidacyValue === 'string' ? candidacyValue : '';
 
-		if (typeof candidacyUuid !== 'string' || !candidacyUuid) {
-			return fail(400, { action: 'vote', message: 'Sélectionnez un candidat.' });
+		if (!blankVote && !candidacyUuid) {
+			return fail(400, { action: 'vote', message: 'Sélectionnez un candidat ou votez blanc.' });
 		}
 
 		const result = await apiJson<unknown>(event, `/elections/${event.params.uuid}/vote`, {
 			method: 'POST',
-			body: { candidacy_uuid: candidacyUuid }
+			body: blankVote ? { blank_vote: true } : { candidacy_uuid: candidacyUuid }
 		});
 
 		if (result.status === 409) {
@@ -76,7 +95,7 @@ export const actions: Actions = {
 			});
 		}
 
-		throw redirect(303, `${event.url.pathname}?voted=1`);
+		throw redirect(303, `${event.url.pathname}?voted=${blankVote ? 'blank' : '1'}`);
 	},
 
 	candidacy: async (event) => {
