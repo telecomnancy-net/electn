@@ -19,6 +19,19 @@ export function toLocalInputValue(value: string): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+// schedulePayload builds the schedule part of a creation body. Empty dates are
+// omitted instead of being sent as null: the creation schemas are not
+// nullable, and the request validator rejects an explicit null.
+export function schedulePayload(values: ScheduleValues): {
+	opens_at?: string;
+	closes_at?: string;
+} {
+	const payload: { opens_at?: string; closes_at?: string } = {};
+	if (values.opensAt) payload.opens_at = values.opensAt;
+	if (values.closesAt) payload.closes_at = values.closesAt;
+	return payload;
+}
+
 // readSchedule turns the form fields into the ISO values expected by the API.
 // The hidden `opens_at`/`closes_at` fields carry the browser-converted UTC
 // values; the visible `_local` fields are the fallback when JavaScript is

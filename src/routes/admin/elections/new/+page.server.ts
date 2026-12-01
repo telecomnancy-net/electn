@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, readApiError } from '$lib/server/api';
 import { requireAdmin } from '$lib/server/auth';
 import { loadUserGroups } from '$lib/server/user-groups';
-import { readSchedule, toLocalInputValue } from '$lib/server/schedule';
+import { readSchedule, schedulePayload, toLocalInputValue } from '$lib/server/schedule';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -63,8 +63,7 @@ export const actions: Actions = {
 				description,
 				is_live_results: isLiveResults,
 				manual_candidacies: manualCandidacies,
-				opens_at: schedule.values.opensAt,
-				closes_at: schedule.values.closesAt,
+				...schedulePayload(schedule.values),
 				voter_group_uuids: voterGroups,
 				candidate_group_uuids: candidateGroups
 			})
