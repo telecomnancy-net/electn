@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"elect-tn-backend/internal/models"
 
@@ -119,10 +120,17 @@ func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool,
 		}
 
 		// Opening the club elections permanently ends their candidacy phase.
-		// A manual toggle also consumes the matching schedule marker.
+		// A manual toggle also consumes the matching schedule marker. A closing
+		// date that already elapsed is dropped: the admin just took manual
+		// control, so the elections must not close on the next tick.
 		updates := map[string]interface{}{"is_open": isOpen, "opens_at": nil}
 		if isOpen {
 			updates["has_been_opened"] = true
+			if err := tx.Model(&models.Election{}).
+				Where("group_uuid = ? AND closes_at IS NOT NULL AND closes_at <= ?", groupUUID, time.Now()).
+				UpdateColumn("closes_at", nil).Error; err != nil {
+				return fmt.Errorf("failed to clear elapsed election group deadlines: %w", err)
+			}
 		} else {
 			updates["closes_at"] = nil
 		}

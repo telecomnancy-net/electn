@@ -243,10 +243,15 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 		// Opening the election permanently ends the candidacy phase, even if
 		// it is closed again later. A manual toggle also consumes the matching
 		// schedule marker: a past opening can no longer reopen a closed vote,
-		// and a manual close cancels the pending automatic close.
+		// and a manual close cancels the pending automatic close. Opening an
+		// election whose closing date already elapsed takes manual control:
+		// the stale deadline is dropped instead of closing it a tick later.
 		updates := map[string]interface{}{"is_open": isOpen, "opens_at": nil}
 		if isOpen {
 			updates["has_been_opened"] = true
+			if election.ClosesAt != nil && !election.ClosesAt.After(time.Now()) {
+				updates["closes_at"] = nil
+			}
 		} else {
 			updates["closes_at"] = nil
 		}

@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -40,10 +41,10 @@ type ScheduleTransition struct {
 // Opening and closing are separate statements, so an election whose whole
 // window elapsed while the server was down is first marked as opened (which
 // ends the candidacy phase) and then immediately closed.
-func (s *ElectionService) ApplyScheduledTransitions(now time.Time) (ScheduleTransition, error) {
+func (s *ElectionService) ApplyScheduledTransitions(ctx context.Context, now time.Time) (ScheduleTransition, error) {
 	var transitions ScheduleTransition
 
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		opened := tx.Model(&models.Election{}).
 			Where("is_open = ? AND opens_at IS NOT NULL AND opens_at <= ?", false, now).
 			Updates(map[string]interface{}{
@@ -67,17 +68,17 @@ func (s *ElectionService) ApplyScheduledTransitions(now time.Time) (ScheduleTran
 		}
 		transitions.Closed = closed.RowsAffected
 
-		// An election opened manually before its scheduled opening keeps a
-		// stale marker; drop it so the admin does not see a misleading date.
+		// Consume every elapsed marker, whatever the state of its election is: a
+		// deadline past its date must never be applied twice, including when the
+		// matching transition already happened manually.
 		if err := tx.Model(&models.Election{}).
-			Where("is_open = ? AND opens_at IS NOT NULL AND opens_at <= ?", true, now).
+			Where("opens_at IS NOT NULL AND opens_at <= ?", now).
 			UpdateColumn("opens_at", nil).Error; err != nil {
 			return fmt.Errorf("failed to clear consumed opening schedules: %w", err)
 		}
 
-		// Same for a closing marker whose election was closed manually.
 		if err := tx.Model(&models.Election{}).
-			Where("is_open = ? AND closes_at IS NOT NULL AND closes_at <= ?", false, now).
+			Where("closes_at IS NOT NULL AND closes_at <= ?", now).
 			UpdateColumn("closes_at", nil).Error; err != nil {
 			return fmt.Errorf("failed to clear consumed closing schedules: %w", err)
 		}

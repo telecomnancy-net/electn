@@ -208,8 +208,12 @@ func (s *Server) runElectionScheduler(ctx context.Context) {
 	defer ticker.Stop()
 
 	apply := func() {
-		transitions, err := s.electionService.ApplyScheduledTransitions(time.Now())
+		transitions, err := s.electionService.ApplyScheduledTransitions(ctx, time.Now())
 		if err != nil {
+			// A shutdown in the middle of a tick is not an error worth logging.
+			if errors.Is(err, context.Canceled) {
+				return
+			}
 			log.Printf("election scheduler: %v", err)
 			return
 		}

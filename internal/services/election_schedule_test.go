@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -39,7 +40,7 @@ func TestScheduledTransitionOpensElection(t *testing.T) {
 		t.Fatal("a scheduled election must start closed")
 	}
 
-	transitions, err := elections.ApplyScheduledTransitions(time.Now())
+	transitions, err := elections.ApplyScheduledTransitions(context.Background(), time.Now())
 	if err != nil {
 		t.Fatalf("apply transitions: %v", err)
 	}
@@ -72,7 +73,7 @@ func TestScheduledTransitionWaitsForOpeningDate(t *testing.T) {
 		t.Fatalf("create election: %v", err)
 	}
 
-	if _, err := elections.ApplyScheduledTransitions(time.Now()); err != nil {
+	if _, err := elections.ApplyScheduledTransitions(context.Background(), time.Now()); err != nil {
 		t.Fatalf("apply transitions: %v", err)
 	}
 
@@ -93,7 +94,7 @@ func TestScheduledTransitionClosesElection(t *testing.T) {
 	elections := NewElectionService(db)
 	owner := createUser(t, db)
 
-	closesAt := time.Now().Add(-time.Minute)
+	closesAt := time.Now().Add(time.Hour)
 	election, err := elections.CreateElection("Fermeture", "", owner.UUID, false, false, ElectionSchedule{
 		ClosesAt: &closesAt,
 	}, nil, nil)
@@ -104,7 +105,7 @@ func TestScheduledTransitionClosesElection(t *testing.T) {
 		t.Fatalf("open election: %v", err)
 	}
 
-	transitions, err := elections.ApplyScheduledTransitions(time.Now())
+	transitions, err := elections.ApplyScheduledTransitions(context.Background(), closesAt.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("apply transitions: %v", err)
 	}
@@ -139,7 +140,7 @@ func TestScheduledTransitionAppliesMissedWindow(t *testing.T) {
 		t.Fatalf("create election: %v", err)
 	}
 
-	if _, err := elections.ApplyScheduledTransitions(time.Now()); err != nil {
+	if _, err := elections.ApplyScheduledTransitions(context.Background(), time.Now()); err != nil {
 		t.Fatalf("apply transitions: %v", err)
 	}
 
@@ -210,7 +211,7 @@ func TestManualCloseCancelsPendingOpening(t *testing.T) {
 		t.Fatalf("close election: %v", err)
 	}
 
-	if _, err := elections.ApplyScheduledTransitions(opensAt.Add(time.Minute)); err != nil {
+	if _, err := elections.ApplyScheduledTransitions(context.Background(), opensAt.Add(time.Minute)); err != nil {
 		t.Fatalf("apply transitions: %v", err)
 	}
 
@@ -220,6 +221,117 @@ func TestManualCloseCancelsPendingOpening(t *testing.T) {
 	}
 	if stored.IsOpen {
 		t.Fatal("a manual close must cancel the pending automated opening")
+	}
+}
+
+func TestManualOpenDropsElapsedClosingDate(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+	owner := createUser(t, db)
+
+	closesAt := time.Now().Add(-time.Minute)
+	election, err := elections.CreateElection("Échue", "", owner.UUID, false, false, ElectionSchedule{
+		ClosesAt: &closesAt,
+	}, nil, nil)
+	if err != nil {
+		t.Fatalf("create election: %v", err)
+	}
+
+	opened, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, true)
+	if err != nil {
+		t.Fatalf("open election: %v", err)
+	}
+	if opened.ClosesAt != nil {
+		t.Fatal("a manual opening must drop an already elapsed closing date")
+	}
+
+	if _, err := elections.ApplyScheduledTransitions(context.Background(), time.Now().Add(time.Minute)); err != nil {
+		t.Fatalf("apply transitions: %v", err)
+	}
+
+	stored, err := elections.GetElection(election.UUID)
+	if err != nil {
+		t.Fatalf("get election: %v", err)
+	}
+	if !stored.IsOpen {
+		t.Fatal("the election must stay open after the scheduler tick")
+	}
+}
+
+func TestScheduledTransitionClearsStaleOpeningMarker(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+	owner := createUser(t, db)
+
+	election, err := elections.CreateElection("Rétroactive", "", owner.UUID, false, false, ElectionSchedule{}, nil, nil)
+	if err != nil {
+		t.Fatalf("create election: %v", err)
+	}
+	if _, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, true); err != nil {
+		t.Fatalf("open election: %v", err)
+	}
+
+	// A retroactive window added to an already open election leaves both
+	// markers in the past while is_open is true.
+	opensAt := time.Now().Add(-2 * time.Hour).Truncate(time.Second)
+	closesAt := opensAt.Add(time.Hour)
+	if _, err := elections.UpdateElection(election.UUID, UpdateElectionParams{
+		ChangeOpensAt:  true,
+		OpensAt:        &opensAt,
+		ChangeClosesAt: true,
+		ClosesAt:       &closesAt,
+	}, owner.UUID, true); err != nil {
+		t.Fatalf("update schedule: %v", err)
+	}
+
+	if _, err := elections.ApplyScheduledTransitions(context.Background(), time.Now()); err != nil {
+		t.Fatalf("apply transitions: %v", err)
+	}
+
+	stored, err := elections.GetElection(election.UUID)
+	if err != nil {
+		t.Fatalf("get election: %v", err)
+	}
+	if stored.IsOpen {
+		t.Fatal("an elapsed closing date must close the election")
+	}
+	if stored.OpensAt != nil || stored.ClosesAt != nil {
+		t.Fatalf("expected both elapsed markers to be cleared, got %v / %v", stored.OpensAt, stored.ClosesAt)
+	}
+}
+
+func TestManualGroupOpenDropsElapsedClosingDate(t *testing.T) {
+	db := newTestDB(t)
+	groups := NewElectionGroupService(db)
+	elections := NewElectionService(db)
+	owner := createUser(t, db)
+
+	closesAt := time.Now().Add(-time.Minute)
+	group, err := groups.CreateGroup("Club échu", "", owner.UUID, false, false, ElectionSchedule{
+		ClosesAt: &closesAt,
+	}, nil, nil)
+	if err != nil {
+		t.Fatalf("create group: %v", err)
+	}
+	if _, err := groups.ToggleGroupOpen(group.UUID, true, owner.UUID, true); err != nil {
+		t.Fatalf("open group: %v", err)
+	}
+
+	if _, err := elections.ApplyScheduledTransitions(context.Background(), time.Now().Add(time.Minute)); err != nil {
+		t.Fatalf("apply transitions: %v", err)
+	}
+
+	refreshed, err := groups.GetGroup(group.UUID)
+	if err != nil {
+		t.Fatalf("get group: %v", err)
+	}
+	for _, election := range refreshed.Elections {
+		if !election.IsOpen {
+			t.Fatalf("expected election %s to stay open", election.Title)
+		}
+		if election.ClosesAt != nil {
+			t.Fatalf("expected the elapsed closing date of %s to be cleared", election.Title)
+		}
 	}
 }
 
@@ -304,7 +416,7 @@ func TestScheduledGroupElectionsOpenTogether(t *testing.T) {
 		t.Fatalf("create group: %v", err)
 	}
 
-	transitions, err := elections.ApplyScheduledTransitions(time.Now())
+	transitions, err := elections.ApplyScheduledTransitions(context.Background(), time.Now())
 	if err != nil {
 		t.Fatalf("apply transitions: %v", err)
 	}
