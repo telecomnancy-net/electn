@@ -113,6 +113,7 @@
 		closesAt={form && 'closesAt' in form ? String(form.closesAt ?? '') : ''}
 		opensAtValue={form && 'opensAtValue' in form ? String(form.opensAtValue ?? '') : ''}
 		closesAtValue={form && 'closesAtValue' in form ? String(form.closesAtValue ?? '') : ''}
+		note={isGroup ? 'Pour un club, cette programmation s’applique aux trois scrutins.' : ''}
 	/>
 
 	<div class="space-y-4 border-t border-line pt-5">

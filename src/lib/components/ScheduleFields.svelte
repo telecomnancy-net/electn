@@ -5,18 +5,24 @@
 		opensAt = '',
 		closesAt = '',
 		opensAtValue = '',
-		closesAtValue = ''
+		closesAtValue = '',
+		note = ''
 	}: {
 		opensAt?: string;
 		closesAt?: string;
 		opensAtValue?: string;
 		closesAtValue?: string;
+		note?: string;
 	} = $props();
 
 	// The visible fields stay disabled until the browser can convert the wall
 	// clock to an absolute instant: a timezone-less value cannot be resolved on
 	// the server, which runs in its own timezone.
 	let ready = $state(false);
+
+	// A past date is accepted by the API and applied on the next scheduler tick;
+	// warn about it instead of silently opening the vote right away.
+	let pastDate = $state(false);
 
 	let opensInput = $state<HTMLInputElement | null>(null);
 	let closesInput = $state<HTMLInputElement | null>(null);
@@ -44,10 +50,22 @@
 	// round an existing schedule to the minute.
 	function syncOpens(): void {
 		if (opensHidden) opensHidden.value = toIsoValue(opensInput);
+		refreshPastDate();
 	}
 
 	function syncCloses(): void {
 		if (closesHidden) closesHidden.value = toIsoValue(closesInput);
+		refreshPastDate();
+	}
+
+	function isPast(input: HTMLInputElement | null): boolean {
+		if (!input?.value) return false;
+		const date = new Date(input.value);
+		return !Number.isNaN(date.getTime()) && date.getTime() < Date.now();
+	}
+
+	function refreshPastDate(): void {
+		pastDate = isPast(opensInput) || isPast(closesInput);
 	}
 
 	onMount(() => {
@@ -55,6 +73,7 @@
 		// the browser before handing the field over to the user.
 		if (opensInput && opensAt) opensInput.value = toLocalValue(opensAt);
 		if (closesInput && closesAt) closesInput.value = toLocalValue(closesAt);
+		refreshPastDate();
 		ready = true;
 	});
 </script>
@@ -65,7 +84,8 @@
 		<p class="mt-1 text-sm text-muted">
 			Laissez vide pour garder le contrôle manuel. Une clôture programmée ferme le scrutin
 			définitivement et ne rouvre pas les candidatures. Un basculement manuel annule la
-			programmation correspondante.
+			programmation correspondante. Sans date d'ouverture, la fermeture ne s'applique qu'à un
+			scrutin ouvert manuellement avant cette date.
 		</p>
 	</div>
 
@@ -101,6 +121,17 @@
 	<p class="text-xs text-muted">
 		Heure locale de votre navigateur. La fermeture doit être postérieure à l'ouverture.
 	</p>
+
+	{#if pastDate}
+		<p class="text-xs text-muted">
+			Une date déjà passée sera appliquée au prochain passage du planificateur (moins de 15
+			secondes).
+		</p>
+	{/if}
+
+	{#if note}
+		<p class="text-xs text-muted">{note}</p>
+	{/if}
 
 	<noscript>
 		<p class="text-xs text-muted">

@@ -11,6 +11,7 @@
 		scheduleSummary,
 		standaloneElections
 	} from '$lib/domain';
+	import type { ElectionGroup } from '$lib/types';
 
 	let { data, form } = $props();
 
@@ -18,6 +19,17 @@
 	const groups = $derived(data.groups);
 	const standalone = $derived(standaloneElections(data.elections));
 	const hasContent = $derived(groups.length > 0 || standalone.length > 0);
+
+	// sharedScheduleSummary returns the club schedule when all three elections
+	// share it, so the admin list shows it once instead of under each role.
+	function sharedScheduleSummary(group: ElectionGroup): string {
+		const [first] = group.elections;
+		if (!first || (!first.opensAt && !first.closesAt)) return '';
+		const shared = group.elections.every(
+			(election) => election.opensAt === first.opensAt && election.closesAt === first.closesAt
+		);
+		return shared ? scheduleSummary(first) : '';
+	}
 </script>
 
 <svelte:head>
@@ -54,6 +66,7 @@
 				<h2 class="label mb-3">Clubs ({groups.length})</h2>
 				<div class="space-y-3">
 					{#each groups as group (group.uuid)}
+						{@const sharedScheduleText = sharedScheduleSummary(group)}
 						<article class="card p-5">
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="min-w-0">
@@ -62,6 +75,9 @@
 									<p class="mt-1 text-xs text-muted">
 										{formatDate(group.createdAt)} · {group.uuid}
 									</p>
+									{#if sharedScheduleText}
+										<p class="mt-1 text-xs text-muted">{sharedScheduleText}</p>
+									{/if}
 								</div>
 
 								<div class="flex flex-wrap items-center gap-2">
@@ -124,7 +140,7 @@
 									<li class="py-1 text-xs text-muted">
 										Vote : {audienceSummary(data.userGroups, election.voterGroupUuids)} · Candidatures
 										: {candidateAudienceSummary(election, data.userGroups)}
-										{#if election.opensAt || election.closesAt}
+										{#if !sharedScheduleText && (election.opensAt || election.closesAt)}
 											<span class="block">{scheduleSummary(election)}</span>
 										{/if}
 									</li>

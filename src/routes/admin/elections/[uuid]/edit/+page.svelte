@@ -96,7 +96,15 @@
 		</span>
 	</label>
 
-	<ScheduleFields {opensAt} {closesAt} {opensAtValue} {closesAtValue} />
+	<ScheduleFields
+		{opensAt}
+		{closesAt}
+		{opensAtValue}
+		{closesAtValue}
+		note={data.election.groupUuid
+			? 'La programmation reste propre à ce scrutin : les deux autres scrutins du club ne sont pas modifiés.'
+			: ''}
+	/>
 
 	<div class="space-y-4 border-t border-line pt-5">
 		{#if data.election.isOpen}
