@@ -44,7 +44,12 @@ export function readSchedule(form: FormData): ScheduleResult {
 	const opensDate = opensIso ? new Date(opensIso) : null;
 	const closesDate = closesIso ? new Date(closesIso) : null;
 
-	const values: ScheduleValues = { opensAt: null, closesAt: null };
+	// Keep the submitted values so the form can be re-rendered as-is when they
+	// are rejected, instead of making the user select the dates again.
+	const values: ScheduleValues = {
+		opensAt: opensIso || null,
+		closesAt: closesIso || null
+	};
 
 	if (
 		(opensDate && Number.isNaN(opensDate.getTime())) ||
