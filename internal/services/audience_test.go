@@ -15,7 +15,7 @@ func TestEligibilityOpenElection(t *testing.T) {
 	owner := createUser(t, db)
 	user := createUser(t, db)
 
-	election, err := elections.CreateElection("Ouverte", "", owner.UUID, false, false, nil, nil)
+	election, err := elections.CreateElection("Ouverte", "", owner.UUID, false, false, ElectionSchedule{}, nil, nil)
 	if err != nil {
 		t.Fatalf("create election: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestEligibilityClosedAfterOpening(t *testing.T) {
 	elections := NewElectionService(db)
 	owner := createUser(t, db)
 
-	election, err := elections.CreateElection("Clôturée", "", owner.UUID, false, false, nil, nil)
+	election, err := elections.CreateElection("Clôturée", "", owner.UUID, false, false, ElectionSchedule{}, nil, nil)
 	if err != nil {
 		t.Fatalf("create election: %v", err)
 	}
@@ -90,7 +90,7 @@ func TestEligibilityRestrictedVoteAndCandidacy(t *testing.T) {
 		t.Fatalf("add candidate: %v", err)
 	}
 
-	election, err := elections.CreateElection("Restreinte", "", owner.UUID, true, false,
+	election, err := elections.CreateElection("Restreinte", "", owner.UUID, true, false, ElectionSchedule{},
 		[]uuid.UUID{voters.UUID}, []uuid.UUID{candidates.UUID})
 	if err != nil {
 		t.Fatalf("create election: %v", err)
@@ -141,7 +141,7 @@ func TestEligibilityUnionOfGroups(t *testing.T) {
 		t.Fatalf("add member: %v", err)
 	}
 
-	election, err := elections.CreateElection("Union", "", owner.UUID, true, false,
+	election, err := elections.CreateElection("Union", "", owner.UUID, true, false, ElectionSchedule{},
 		[]uuid.UUID{first.UUID, second.UUID}, nil)
 	if err != nil {
 		t.Fatalf("create election: %v", err)
@@ -174,7 +174,7 @@ func TestVoteRejectsIneligibleUser(t *testing.T) {
 		t.Fatalf("create group: %v", err)
 	}
 
-	election, err := elections.CreateElection("Vote restreint", "", owner.UUID, true, false,
+	election, err := elections.CreateElection("Vote restreint", "", owner.UUID, true, false, ElectionSchedule{},
 		[]uuid.UUID{group.UUID}, nil)
 	if err != nil {
 		t.Fatalf("create election: %v", err)
@@ -205,7 +205,7 @@ func TestCandidacyRejectsIneligibleUser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create group: %v", err)
 	}
-	election, err := elections.CreateElection("Candidature restreinte", "", owner.UUID, false, false,
+	election, err := elections.CreateElection("Candidature restreinte", "", owner.UUID, false, false, ElectionSchedule{},
 		nil, []uuid.UUID{group.UUID})
 	if err != nil {
 		t.Fatalf("create election: %v", err)
@@ -227,7 +227,7 @@ func TestUpdateElectionApplyToGroupPropagatesAudiences(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create user group: %v", err)
 	}
-	club, err := groups.CreateGroup("Club", "", owner.UUID, false, false, nil, nil)
+	club, err := groups.CreateGroup("Club", "", owner.UUID, false, false, ElectionSchedule{}, nil, nil)
 	if err != nil {
 		t.Fatalf("create club: %v", err)
 	}
@@ -264,7 +264,7 @@ func TestCreateElectionRejectsUnknownGroup(t *testing.T) {
 	elections := NewElectionService(db)
 	owner := createUser(t, db)
 
-	if _, err := elections.CreateElection("Bad", "", owner.UUID, false, false,
+	if _, err := elections.CreateElection("Bad", "", owner.UUID, false, false, ElectionSchedule{},
 		[]uuid.UUID{uuid.New()}, nil); !errors.Is(err, ErrUserGroupNotFound) {
 		t.Fatalf("expected ErrUserGroupNotFound, got %v", err)
 	}

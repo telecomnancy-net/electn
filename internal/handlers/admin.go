@@ -47,12 +47,17 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 		currentUserUUID,
 		isLiveResults,
 		manualCandidacies,
+		services.ElectionSchedule{OpensAt: req.OpensAt, ClosesAt: req.ClosesAt},
 		uuidSlice(req.VoterGroupUuids),
 		uuidSlice(req.CandidateGroupUuids),
 	)
 	if err != nil {
 		if errors.Is(err, services.ErrUserGroupNotFound) {
 			return api.PostElections400JSONResponse(apiError("invalid_group", "One of the selected groups does not exist")).
+				VisitPostElectionsResponse(c.Response())
+		}
+		if errors.Is(err, services.ErrInvalidSchedule) {
+			return api.PostElections400JSONResponse(apiError("invalid_schedule", "The closing date must be after the opening date")).
 				VisitPostElectionsResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create election"))
@@ -88,6 +93,14 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 		groups := uuidSlice(req.CandidateGroupUuids)
 		params.CandidateGroupUUIDs = &groups
 	}
+	if req.OpensAt.IsSpecified() {
+		params.ChangeOpensAt = true
+		params.OpensAt = nullableTimeValue(req.OpensAt)
+	}
+	if req.ClosesAt.IsSpecified() {
+		params.ChangeClosesAt = true
+		params.ClosesAt = nullableTimeValue(req.ClosesAt)
+	}
 
 	election, err := s.electionService.UpdateElection(
 		uuid.UUID(electionUuid),
@@ -105,6 +118,9 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 				VisitPutElectionResponse(c.Response())
 		case errors.Is(err, services.ErrUserGroupNotFound):
 			return api.PutElection400JSONResponse(apiError("invalid_group", "One of the selected groups does not exist")).
+				VisitPutElectionResponse(c.Response())
+		case errors.Is(err, services.ErrInvalidSchedule):
+			return api.PutElection400JSONResponse(apiError("invalid_schedule", "The closing date must be after the opening date")).
 				VisitPutElectionResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update election"))

@@ -14,7 +14,7 @@ func TestDeleteGroupRemovesElectionsAndVotes(t *testing.T) {
 	owner := createUser(t, db)
 	voter := createUser(t, db)
 
-	group, err := groups.CreateGroup("Club", "", owner.UUID, false, false, nil, nil)
+	group, err := groups.CreateGroup("Club", "", owner.UUID, false, false, ElectionSchedule{}, nil, nil)
 	if err != nil {
 		t.Fatalf("create group: %v", err)
 	}

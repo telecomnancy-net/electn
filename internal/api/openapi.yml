@@ -1734,6 +1734,14 @@ components:
         is_open:
           type: boolean
           readOnly: true
+        opens_at:
+          type: string
+          format: date-time
+          description: Scheduled automatic opening. Cleared once consumed.
+        closes_at:
+          type: string
+          format: date-time
+          description: Scheduled automatic closing. Cleared once consumed.
         has_been_opened:
           type: boolean
           readOnly: true
@@ -1825,6 +1833,14 @@ components:
           type: boolean
           default: false
           description: Create the candidates manually instead of letting users submit a candidacy.
+        opens_at:
+          type: string
+          format: date-time
+          description: Automatically open the three club elections at this date and time.
+        closes_at:
+          type: string
+          format: date-time
+          description: Automatically close the three club elections at this date and time.
         voter_group_uuids:
           type: array
           maxItems: 50
@@ -1859,6 +1875,14 @@ components:
           type: boolean
           default: false
           description: Create the candidates manually instead of letting users submit a candidacy.
+        opens_at:
+          type: string
+          format: date-time
+          description: Automatically open the election at this date and time.
+        closes_at:
+          type: string
+          format: date-time
+          description: Automatically close the election at this date and time. Must be after opens_at when both are set.
         voter_group_uuids:
           type: array
           maxItems: 50
@@ -1886,6 +1910,16 @@ components:
           maxLength: 1000
         is_live_results:
           type: boolean
+        opens_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: New automatic opening date. Null clears it; omit to leave it unchanged.
+        closes_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: New automatic closing date. Null clears it; omit to leave it unchanged.
         voter_group_uuids:
           type: array
           maxItems: 50

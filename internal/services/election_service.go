@@ -20,7 +20,11 @@ func NewElectionService(db *gorm.DB) *ElectionService {
 	return &ElectionService{db: db}
 }
 
-func (s *ElectionService) CreateElection(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.Election, error) {
+func (s *ElectionService) CreateElection(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, schedule ElectionSchedule, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.Election, error) {
+	if err := schedule.validate(); err != nil {
+		return nil, err
+	}
+
 	var election models.Election
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
@@ -29,6 +33,8 @@ func (s *ElectionService) CreateElection(title, description string, createdByUUI
 			Title:             title,
 			Description:       description,
 			IsOpen:            false,
+			OpensAt:           schedule.OpensAt,
+			ClosesAt:          schedule.ClosesAt,
 			IsLiveResults:     isLiveResults,
 			ManualCandidacies: manualCandidacies,
 			CreatedByUUID:     createdByUUID,
@@ -86,6 +92,12 @@ type UpdateElectionParams struct {
 	VoterGroupUUIDs     *[]uuid.UUID
 	CandidateGroupUUIDs *[]uuid.UUID
 	ApplyToGroup        bool
+	// ChangeOpensAt and ChangeClosesAt replace the corresponding schedule
+	// field; a nil value then clears it. Untouched fields keep their value.
+	ChangeOpensAt  bool
+	OpensAt        *time.Time
+	ChangeClosesAt bool
+	ClosesAt       *time.Time
 }
 
 func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateElectionParams, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
@@ -113,6 +125,22 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateEl
 		}
 		if params.IsLiveResults != nil {
 			updates["is_live_results"] = *params.IsLiveResults
+		}
+
+		finalOpensAt := election.OpensAt
+		finalClosesAt := election.ClosesAt
+		if params.ChangeOpensAt {
+			updates["opens_at"] = params.OpensAt
+			finalOpensAt = params.OpensAt
+		}
+		if params.ChangeClosesAt {
+			updates["closes_at"] = params.ClosesAt
+			finalClosesAt = params.ClosesAt
+		}
+		if params.ChangeOpensAt || params.ChangeClosesAt {
+			if err := (ElectionSchedule{OpensAt: finalOpensAt, ClosesAt: finalClosesAt}).validate(); err != nil {
+				return err
+			}
 		}
 
 		if len(updates) > 0 {
@@ -213,10 +241,14 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 		}
 
 		// Opening the election permanently ends the candidacy phase, even if
-		// it is closed again later.
-		updates := map[string]interface{}{"is_open": isOpen}
+		// it is closed again later. A manual toggle also consumes the matching
+		// schedule marker: a past opening can no longer reopen a closed vote,
+		// and a manual close cancels the pending automatic close.
+		updates := map[string]interface{}{"is_open": isOpen, "opens_at": nil}
 		if isOpen {
 			updates["has_been_opened"] = true
+		} else {
+			updates["closes_at"] = nil
 		}
 		if err := tx.Model(&election).Updates(updates).Error; err != nil {
 			return fmt.Errorf("failed to update election status: %w", err)

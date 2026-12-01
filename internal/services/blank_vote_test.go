@@ -106,7 +106,7 @@ func TestVoteBlankRespectsAudience(t *testing.T) {
 		t.Fatalf("add member: %v", err)
 	}
 
-	election, err := elections.CreateElection("Restreinte", "", owner.UUID, true, false, []uuid.UUID{voters.UUID}, nil)
+	election, err := elections.CreateElection("Restreinte", "", owner.UUID, true, false, ElectionSchedule{}, []uuid.UUID{voters.UUID}, nil)
 	if err != nil {
 		t.Fatalf("create election: %v", err)
 	}

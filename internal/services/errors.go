@@ -25,6 +25,7 @@ var (
 	ErrNoValidRows          = errors.New("no valid row in the imported file")
 	ErrNotEligibleToVote    = errors.New("user is not eligible to vote in this election")
 	ErrNotEligibleCandidacy = errors.New("user is not eligible to submit a candidacy for this election")
+	ErrInvalidSchedule      = errors.New("the closing date must be after the opening date")
 
 	ErrManualCandidaciesEnabled  = errors.New("candidacies are created manually for this election")
 	ErrManualCandidaciesDisabled = errors.New("manual candidacies are not enabled for this election")

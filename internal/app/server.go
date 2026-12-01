@@ -26,9 +26,10 @@ import (
 
 // Server represents the main application server
 type Server struct {
-	config   *config.Config
-	echo     *echo.Echo
-	handlers *handlers.ServerHandler
+	config          *config.Config
+	echo            *echo.Echo
+	handlers        *handlers.ServerHandler
+	electionService *services.ElectionService
 }
 
 // NewServer creates a new server instance.
@@ -143,9 +144,10 @@ func NewServer(
 	e.Use(authValidationMiddleware...)
 
 	return &Server{
-		config:   cfg,
-		echo:     e,
-		handlers: serverHandler,
+		config:          cfg,
+		echo:            e,
+		handlers:        serverHandler,
+		electionService: electionService,
 	}, nil
 }
 
@@ -161,6 +163,8 @@ func (s *Server) Start() error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	go s.runElectionScheduler(ctx)
 
 	addr := s.config.GetServerAddress()
 	errCh := make(chan error, 1)
@@ -190,4 +194,38 @@ func (s *Server) Start() error {
 func (s *Server) registerRoutes() {
 	// Register generated API routes (includes health check)
 	api.RegisterHandlers(s.echo, s.handlers)
+}
+
+// electionScheduleInterval is short enough for a minute-precision schedule and
+// cheap enough to run on every instance.
+const electionScheduleInterval = 15 * time.Second
+
+// runElectionScheduler applies scheduled openings and closings until the
+// server shuts down. It runs once immediately so a restart does not delay a
+// transition that became due while the process was down.
+func (s *Server) runElectionScheduler(ctx context.Context) {
+	ticker := time.NewTicker(electionScheduleInterval)
+	defer ticker.Stop()
+
+	apply := func() {
+		transitions, err := s.electionService.ApplyScheduledTransitions(time.Now())
+		if err != nil {
+			log.Printf("election scheduler: %v", err)
+			return
+		}
+		if transitions.Opened > 0 || transitions.Closed > 0 {
+			log.Printf("election scheduler: opened %d, closed %d",
+				transitions.Opened, transitions.Closed)
+		}
+	}
+
+	apply()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			apply()
+		}
+	}
 }

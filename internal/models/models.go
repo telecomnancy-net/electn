@@ -117,6 +117,10 @@ type Election struct {
 	// true, closing the vote ends the candidacy phase for good: an election is
 	// either in preparation (candidacies) or closed, never back to preparation.
 	HasBeenOpened bool `gorm:"default:false" json:"has_been_opened"`
+	// OpensAt and ClosesAt schedule automatic transitions. They are one-shot:
+	// the scheduler clears the corresponding field once it has fired.
+	OpensAt  *time.Time `gorm:"index" json:"opens_at,omitempty"`
+	ClosesAt *time.Time `gorm:"index" json:"closes_at,omitempty"`
 	// ManualCandidacies means the organiser creates the candidates (entities
 	// without an account) instead of letting users submit a candidacy.
 	ManualCandidacies bool           `gorm:"default:false" json:"manual_candidacies"`

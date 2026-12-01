@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"time"
 
 	"elect-tn-backend/internal/api"
 	"elect-tn-backend/internal/auth"
@@ -10,8 +11,23 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
+	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime/types"
 )
+
+// nullableTimeValue converts an optional JSON field to a nil-able time. A null
+// or absent field clears the value; callers use IsSpecified to tell "clear"
+// apart from "leave unchanged".
+func nullableTimeValue(value nullable.Nullable[time.Time]) *time.Time {
+	if !value.IsSpecified() || value.IsNull() {
+		return nil
+	}
+	t, err := value.Get()
+	if err != nil {
+		return nil
+	}
+	return &t
+}
 
 // Helper function to convert string to pointer string
 func stringPtr(s string) *string {
@@ -49,6 +65,8 @@ func electionToAPI(election *models.Election) api.Election {
 		CreatedByUuid:     &createdByUUID,
 		CreatedAt:         &createdAt,
 		UpdatedAt:         &updatedAt,
+		OpensAt:           election.OpensAt,
+		ClosesAt:          election.ClosesAt,
 	}
 
 	if election.GroupUUID != nil {

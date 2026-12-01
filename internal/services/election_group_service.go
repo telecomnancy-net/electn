@@ -20,7 +20,11 @@ func NewElectionGroupService(db *gorm.DB) *ElectionGroupService {
 }
 
 // CreateGroup creates a club group together with one election per role.
-func (s *ElectionGroupService) CreateGroup(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.ElectionGroup, error) {
+func (s *ElectionGroupService) CreateGroup(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, schedule ElectionSchedule, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.ElectionGroup, error) {
+	if err := schedule.validate(); err != nil {
+		return nil, err
+	}
+
 	group := &models.ElectionGroup{
 		UUID:          uuid.New(),
 		Title:         title,
@@ -40,6 +44,8 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 				Title:             fmt.Sprintf("%s — %s", title, role.Label),
 				Description:       description,
 				IsOpen:            false,
+				OpensAt:           schedule.OpensAt,
+				ClosesAt:          schedule.ClosesAt,
 				IsLiveResults:     isLiveResults,
 				ManualCandidacies: manualCandidacies,
 				CreatedByUUID:     createdByUUID,
@@ -113,9 +119,12 @@ func (s *ElectionGroupService) ToggleGroupOpen(groupUUID uuid.UUID, isOpen bool,
 		}
 
 		// Opening the club elections permanently ends their candidacy phase.
-		updates := map[string]interface{}{"is_open": isOpen}
+		// A manual toggle also consumes the matching schedule marker.
+		updates := map[string]interface{}{"is_open": isOpen, "opens_at": nil}
 		if isOpen {
 			updates["has_been_opened"] = true
+		} else {
+			updates["closes_at"] = nil
 		}
 		if err := tx.Model(&models.Election{}).
 			Where("group_uuid = ?", groupUUID).

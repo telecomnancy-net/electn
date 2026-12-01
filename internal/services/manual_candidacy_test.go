@@ -16,7 +16,7 @@ import (
 func createManualElection(t *testing.T, db *gorm.DB, owner *models.User) *models.Election {
 	t.Helper()
 	elections := NewElectionService(db)
-	election, err := elections.CreateElection("Candidats manuels", "", owner.UUID, false, true, nil, nil)
+	election, err := elections.CreateElection("Candidats manuels", "", owner.UUID, false, true, ElectionSchedule{}, nil, nil)
 	if err != nil {
 		t.Fatalf("create manual election: %v", err)
 	}
@@ -305,7 +305,7 @@ func TestClubManualModePropagatesToAllElections(t *testing.T) {
 	owner := createUser(t, db)
 	groups := NewElectionGroupService(db)
 
-	club, err := groups.CreateGroup("Club", "", owner.UUID, false, true, nil, nil)
+	club, err := groups.CreateGroup("Club", "", owner.UUID, false, true, ElectionSchedule{}, nil, nil)
 	if err != nil {
 		t.Fatalf("create club: %v", err)
 	}
