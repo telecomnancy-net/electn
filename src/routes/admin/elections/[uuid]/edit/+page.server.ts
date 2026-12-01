@@ -3,6 +3,7 @@ import { normalizeElection } from '$lib/domain';
 import { apiFetch, readApiError } from '$lib/server/api';
 import { requireAdmin } from '$lib/server/auth';
 import { loadUserGroups } from '$lib/server/user-groups';
+import { readSchedule, toLocalInputValue } from '$lib/server/schedule';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -17,7 +18,12 @@ export const load: PageServerLoad = async (event) => {
 		response.json().then(normalizeElection),
 		loadUserGroups(event)
 	]);
-	return { election, userGroups };
+	return {
+		election,
+		userGroups,
+		opensAtValue: toLocalInputValue(election.opensAt),
+		closesAtValue: toLocalInputValue(election.closesAt)
+	};
 };
 
 function selectedAudience(form: FormData, name: string): string[] {
@@ -36,16 +42,29 @@ export const actions: Actions = {
 		const applyToGroup = form.get('apply_to_group') === 'on';
 		const voterGroups = selectedAudience(form, 'voter_group_uuids');
 		const candidateGroups = selectedAudience(form, 'candidate_group_uuids');
+		const schedule = readSchedule(form);
+
+		const values = {
+			title,
+			description,
+			isLiveResults,
+			applyToGroup,
+			voterGroups,
+			candidateGroups,
+			opensAt: schedule.values.opensAt,
+			closesAt: schedule.values.closesAt,
+			opensAtValue: toLocalInputValue(schedule.values.opensAt ?? ''),
+			closesAtValue: toLocalInputValue(schedule.values.closesAt ?? '')
+		};
+
+		if (schedule.error) {
+			return fail(400, { message: schedule.error, ...values });
+		}
 
 		if (!title) {
 			return fail(400, {
 				message: 'Le titre est obligatoire.',
-				title,
-				description,
-				isLiveResults,
-				applyToGroup,
-				voterGroups,
-				candidateGroups
+				...values
 			});
 		}
 
@@ -57,6 +76,8 @@ export const actions: Actions = {
 				description,
 				is_live_results: isLiveResults,
 				apply_to_group: applyToGroup,
+				opens_at: schedule.values.opensAt,
+				closes_at: schedule.values.closesAt,
 				voter_group_uuids: voterGroups,
 				candidate_group_uuids: candidateGroups
 			})
@@ -65,12 +86,7 @@ export const actions: Actions = {
 		if (!response.ok) {
 			return fail(response.status, {
 				message: await readApiError(response),
-				title,
-				description,
-				isLiveResults,
-				applyToGroup,
-				voterGroups,
-				candidateGroups
+				...values
 			});
 		}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Alert from '$lib/components/Alert.svelte';
 	import AudienceSelector from '$lib/components/AudienceSelector.svelte';
+	import ScheduleFields from '$lib/components/ScheduleFields.svelte';
 
 	let { data, form } = $props();
 
@@ -106,6 +107,13 @@
 			<span class="text-muted">Visibles pendant le scrutin.</span>
 		</span>
 	</label>
+
+	<ScheduleFields
+		opensAt={form && 'opensAt' in form ? String(form.opensAt ?? '') : ''}
+		closesAt={form && 'closesAt' in form ? String(form.closesAt ?? '') : ''}
+		opensAtValue={form && 'opensAtValue' in form ? String(form.opensAtValue ?? '') : ''}
+		closesAtValue={form && 'closesAtValue' in form ? String(form.closesAtValue ?? '') : ''}
+	/>
 
 	<div class="space-y-4 border-t border-line pt-5">
 		<p class="text-sm text-muted">

@@ -7,7 +7,8 @@
 		candidacyDisplayName,
 		candidacyLogoUrl,
 		isCandidacyPhase,
-		myCandidacy
+		myCandidacy,
+		scheduleSummary
 	} from '$lib/domain';
 
 	let { data, form } = $props();
@@ -75,6 +76,9 @@
 		</p>
 	{/if}
 	<p class="mt-3 text-xs text-muted">Créée le {formatDate(data.election.createdAt)}</p>
+	{#if data.election.opensAt || data.election.closesAt}
+		<p class="mt-1 text-xs text-muted">{scheduleSummary(data.election)}</p>
+	{/if}
 </header>
 
 {#if successMessage}

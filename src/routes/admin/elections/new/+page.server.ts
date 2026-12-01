@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { apiFetch, readApiError } from '$lib/server/api';
 import { requireAdmin } from '$lib/server/auth';
 import { loadUserGroups } from '$lib/server/user-groups';
+import { readSchedule, toLocalInputValue } from '$lib/server/schedule';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -27,17 +28,30 @@ export const actions: Actions = {
 		const candidateGroups = manualCandidacies
 			? []
 			: selectedAudience(form, 'candidate_group_uuids');
+		const schedule = readSchedule(form);
+
+		const values = {
+			title,
+			description,
+			isLiveResults,
+			isGroup,
+			manualCandidacies,
+			voterGroups,
+			candidateGroups,
+			opensAt: schedule.values.opensAt,
+			closesAt: schedule.values.closesAt,
+			opensAtValue: toLocalInputValue(schedule.values.opensAt ?? ''),
+			closesAtValue: toLocalInputValue(schedule.values.closesAt ?? '')
+		};
+
+		if (schedule.error) {
+			return fail(400, { message: schedule.error, ...values });
+		}
 
 		if (!title) {
 			return fail(400, {
 				message: isGroup ? 'Le nom du club est obligatoire.' : 'Le titre est obligatoire.',
-				title,
-				description,
-				isLiveResults,
-				isGroup,
-				manualCandidacies,
-				voterGroups,
-				candidateGroups
+				...values
 			});
 		}
 
@@ -49,6 +63,8 @@ export const actions: Actions = {
 				description,
 				is_live_results: isLiveResults,
 				manual_candidacies: manualCandidacies,
+				opens_at: schedule.values.opensAt,
+				closes_at: schedule.values.closesAt,
 				voter_group_uuids: voterGroups,
 				candidate_group_uuids: candidateGroups
 			})
@@ -57,13 +73,7 @@ export const actions: Actions = {
 		if (!response.ok) {
 			return fail(response.status, {
 				message: await readApiError(response),
-				title,
-				description,
-				isLiveResults,
-				isGroup,
-				manualCandidacies,
-				voterGroups,
-				candidateGroups
+				...values
 			});
 		}
 

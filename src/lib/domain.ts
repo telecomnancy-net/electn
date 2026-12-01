@@ -52,6 +52,8 @@ export function normalizeElection(raw: unknown): Election {
 		description: text(data.description),
 		isOpen: bool(data.is_open),
 		hasBeenOpened: bool(data.has_been_opened),
+		opensAt: text(data.opens_at),
+		closesAt: text(data.closes_at),
 		isLiveResults: bool(data.is_live_results),
 		manualCandidacies: bool(data.manual_candidacies),
 		groupUuid: text(data.group_uuid),
@@ -226,6 +228,15 @@ export function phaseLabel(election: Election): string {
 
 export function isCandidacyPhase(election: Election): boolean {
 	return electionPhase(election) === 'preparation';
+}
+
+// scheduleSummary lists the pending automatic transitions, if any. Dates are
+// cleared by the backend once they fire.
+export function scheduleSummary(election: Election): string {
+	const parts: string[] = [];
+	if (election.opensAt) parts.push(`Ouverture le ${formatDate(election.opensAt)}`);
+	if (election.closesAt) parts.push(`Fermeture le ${formatDate(election.closesAt)}`);
+	return parts.join(' · ');
 }
 
 export function myCandidacy(candidacies: Candidacy[], user: User | null): Candidacy | undefined {

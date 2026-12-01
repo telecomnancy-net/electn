@@ -12,6 +12,8 @@ export interface Election {
 	description: string;
 	isOpen: boolean;
 	hasBeenOpened: boolean;
+	opensAt: string;
+	closesAt: string;
 	isLiveResults: boolean;
 	manualCandidacies: boolean;
 	groupUuid: string;

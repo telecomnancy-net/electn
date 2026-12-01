@@ -606,6 +606,16 @@ export interface components {
             title?: string;
             description?: string;
             readonly is_open?: boolean;
+            /**
+             * Format: date-time
+             * @description Scheduled automatic opening. Cleared once consumed.
+             */
+            opens_at?: string;
+            /**
+             * Format: date-time
+             * @description Scheduled automatic closing. Cleared once consumed.
+             */
+            closes_at?: string;
             /** @description True once the election has been opened at least once. After that, closing it ends the candidacy phase. */
             readonly has_been_opened?: boolean;
             is_live_results?: boolean;
@@ -652,6 +662,16 @@ export interface components {
              * @default false
              */
             manual_candidacies: boolean;
+            /**
+             * Format: date-time
+             * @description Automatically open the three club elections at this date and time.
+             */
+            opens_at?: string;
+            /**
+             * Format: date-time
+             * @description Automatically close the three club elections at this date and time.
+             */
+            closes_at?: string;
             /** @description Groups allowed to vote in all three club elections. Empty means open to everyone. */
             voter_group_uuids?: string[];
             /** @description Groups allowed to submit a candidacy in all three club elections. */
@@ -667,6 +687,16 @@ export interface components {
              * @default false
              */
             manual_candidacies: boolean;
+            /**
+             * Format: date-time
+             * @description Automatically open the election at this date and time.
+             */
+            opens_at?: string;
+            /**
+             * Format: date-time
+             * @description Automatically close the election at this date and time. Must be after opens_at when both are set.
+             */
+            closes_at?: string;
             /** @description Groups allowed to vote. Empty means open to everyone. */
             voter_group_uuids?: string[];
             /** @description Groups allowed to submit a candidacy. Empty means open to everyone. */
@@ -676,6 +706,16 @@ export interface components {
             title?: string;
             description?: string;
             is_live_results?: boolean;
+            /**
+             * Format: date-time
+             * @description New automatic opening date. Null clears it; omit to leave it unchanged.
+             */
+            opens_at?: string | null;
+            /**
+             * Format: date-time
+             * @description New automatic closing date. Null clears it; omit to leave it unchanged.
+             */
+            closes_at?: string | null;
             /** @description Replace the voting audience. Omit to leave it unchanged; empty means open to everyone. */
             voter_group_uuids?: string[];
             /** @description Replace the candidacy audience. Omit to leave it unchanged; empty means open to everyone. */

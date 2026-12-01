@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Alert from '$lib/components/Alert.svelte';
 	import AudienceSelector from '$lib/components/AudienceSelector.svelte';
+	import ScheduleFields from '$lib/components/ScheduleFields.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
 
 	let { data, form } = $props();
@@ -25,6 +26,18 @@
 			: data.election.candidateGroupUuids
 	);
 	const manualCandidacies = $derived(data.election.manualCandidacies);
+	const opensAt = $derived(
+		form && 'opensAt' in form ? String(form.opensAt ?? '') : data.election.opensAt
+	);
+	const closesAt = $derived(
+		form && 'closesAt' in form ? String(form.closesAt ?? '') : data.election.closesAt
+	);
+	const opensAtValue = $derived(
+		form && 'opensAtValue' in form ? String(form.opensAtValue ?? '') : data.opensAtValue
+	);
+	const closesAtValue = $derived(
+		form && 'closesAtValue' in form ? String(form.closesAtValue ?? '') : data.closesAtValue
+	);
 </script>
 
 <svelte:head>
@@ -82,6 +95,8 @@
 			<span class="text-muted">Visibles pendant le scrutin.</span>
 		</span>
 	</label>
+
+	<ScheduleFields {opensAt} {closesAt} {opensAtValue} {closesAtValue} />
 
 	<div class="space-y-4 border-t border-line pt-5">
 		{#if data.election.isOpen}

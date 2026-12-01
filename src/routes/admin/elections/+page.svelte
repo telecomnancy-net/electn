@@ -8,6 +8,7 @@
 		candidateAudienceSummary,
 		groupIsOpen,
 		roleLabel,
+		scheduleSummary,
 		standaloneElections
 	} from '$lib/domain';
 
@@ -123,6 +124,9 @@
 									<li class="py-1 text-xs text-muted">
 										Vote : {audienceSummary(data.userGroups, election.voterGroupUuids)} · Candidatures
 										: {candidateAudienceSummary(election, data.userGroups)}
+										{#if election.opensAt || election.closesAt}
+											<span class="block">{scheduleSummary(election)}</span>
+										{/if}
 									</li>
 								{/each}
 							</ul>
@@ -151,6 +155,9 @@
 										Vote : {audienceSummary(data.userGroups, election.voterGroupUuids)} · Candidatures
 										: {candidateAudienceSummary(election, data.userGroups)}
 									</p>
+									{#if election.opensAt || election.closesAt}
+										<p class="mt-1 text-xs text-muted">{scheduleSummary(election)}</p>
+									{/if}
 								</div>
 
 								<div class="flex flex-wrap items-center gap-2">
