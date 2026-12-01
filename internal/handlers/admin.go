@@ -94,12 +94,22 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 		params.CandidateGroupUUIDs = &groups
 	}
 	if req.OpensAt.IsSpecified() {
+		opensAt, err := nullableTimeValue(req.OpensAt)
+		if err != nil {
+			return api.PutElection400JSONResponse(apiError("invalid_request", "Invalid opening date")).
+				VisitPutElectionResponse(c.Response())
+		}
 		params.ChangeOpensAt = true
-		params.OpensAt = nullableTimeValue(req.OpensAt)
+		params.OpensAt = opensAt
 	}
 	if req.ClosesAt.IsSpecified() {
+		closesAt, err := nullableTimeValue(req.ClosesAt)
+		if err != nil {
+			return api.PutElection400JSONResponse(apiError("invalid_request", "Invalid closing date")).
+				VisitPutElectionResponse(c.Response())
+		}
 		params.ChangeClosesAt = true
-		params.ClosesAt = nullableTimeValue(req.ClosesAt)
+		params.ClosesAt = closesAt
 	}
 
 	election, err := s.electionService.UpdateElection(

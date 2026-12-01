@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -15,18 +16,19 @@ import (
 	"github.com/oapi-codegen/runtime/types"
 )
 
-// nullableTimeValue converts an optional JSON field to a nil-able time. A null
-// or absent field clears the value; callers use IsSpecified to tell "clear"
-// apart from "leave unchanged".
-func nullableTimeValue(value nullable.Nullable[time.Time]) *time.Time {
+// nullableTimeValue converts an optional JSON field to a nil-able time. An
+// absent or null field yields nil; callers use IsSpecified to tell "clear"
+// apart from "leave unchanged". A value that fails to convert is reported
+// instead of silently clearing the field.
+func nullableTimeValue(value nullable.Nullable[time.Time]) (*time.Time, error) {
 	if !value.IsSpecified() || value.IsNull() {
-		return nil
+		return nil, nil
 	}
 	t, err := value.Get()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("invalid date: %w", err)
 	}
-	return &t
+	return &t, nil
 }
 
 // Helper function to convert string to pointer string
