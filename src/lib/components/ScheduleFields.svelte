@@ -13,14 +13,18 @@
 		closesAtValue?: string;
 	} = $props();
 
+	// The visible fields stay disabled until the browser can convert the wall
+	// clock to an absolute instant: a timezone-less value cannot be resolved on
+	// the server, which runs in its own timezone.
+	let ready = $state(false);
+
 	let opensInput = $state<HTMLInputElement | null>(null);
 	let closesInput = $state<HTMLInputElement | null>(null);
 	let opensHidden = $state<HTMLInputElement | null>(null);
 	let closesHidden = $state<HTMLInputElement | null>(null);
 
-	// datetime-local has no timezone, so the browser converts the user's local
-	// choice to UTC right before submitting. The ISO value is what the API
-	// receives; the visible field is the no-JS fallback.
+	// datetime-local has no timezone: turn the user's local choice into the exact
+	// instant the API expects.
 	function toLocalValue(value: string): string {
 		if (!value) return '';
 		const date = new Date(value);
@@ -35,19 +39,23 @@
 		return Number.isNaN(date.getTime()) ? '' : date.toISOString();
 	}
 
-	// Write the hidden inputs directly: Svelte state updates are asynchronous
-	// and the form may be serialised before a rerender.
-	function syncHidden(): void {
+	// Only the edited field is written back. The hidden inputs keep the value
+	// rendered by the server until then, so saving an unrelated field does not
+	// round an existing schedule to the minute.
+	function syncOpens(): void {
 		if (opensHidden) opensHidden.value = toIsoValue(opensInput);
+	}
+
+	function syncCloses(): void {
 		if (closesHidden) closesHidden.value = toIsoValue(closesInput);
 	}
 
 	onMount(() => {
-		// The server rendered the value in its own timezone. Recompute it in the
-		// browser so the input shows the user's wall clock.
-		if (opensInput) opensInput.value = toLocalValue(opensAt);
-		if (closesInput) closesInput.value = toLocalValue(closesAt);
-		syncHidden();
+		// The server rendered the wall clock in its own timezone. Recompute it in
+		// the browser before handing the field over to the user.
+		if (opensInput && opensAt) opensInput.value = toLocalValue(opensAt);
+		if (closesInput && closesAt) closesInput.value = toLocalValue(closesAt);
+		ready = true;
 	});
 </script>
 
@@ -68,12 +76,12 @@
 				id="schedule-opens"
 				bind:this={opensInput}
 				type="datetime-local"
-				name="opens_at_local"
 				value={opensAtValue}
-				oninput={syncHidden}
+				disabled={!ready}
+				oninput={syncOpens}
 				class="field"
 			/>
-			<input bind:this={opensHidden} type="hidden" name="opens_at" />
+			<input bind:this={opensHidden} type="hidden" name="opens_at" value={opensAt} />
 		</div>
 		<div>
 			<label for="schedule-closes" class="mb-1.5 block text-sm font-medium">Fermeture</label>
@@ -81,16 +89,23 @@
 				id="schedule-closes"
 				bind:this={closesInput}
 				type="datetime-local"
-				name="closes_at_local"
 				value={closesAtValue}
-				oninput={syncHidden}
+				disabled={!ready}
+				oninput={syncCloses}
 				class="field"
 			/>
-			<input bind:this={closesHidden} type="hidden" name="closes_at" />
+			<input bind:this={closesHidden} type="hidden" name="closes_at" value={closesAt} />
 		</div>
 	</div>
 
 	<p class="text-xs text-muted">
 		Heure locale de votre navigateur. La fermeture doit être postérieure à l'ouverture.
 	</p>
+
+	<noscript>
+		<p class="text-xs text-muted">
+			La programmation nécessite JavaScript : sans lui, le navigateur ne peut pas transmettre le
+			fuseau horaire. Les dates déjà programmées sont conservées.
+		</p>
+	</noscript>
 </div>

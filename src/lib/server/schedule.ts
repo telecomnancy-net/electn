@@ -33,19 +33,16 @@ export function schedulePayload(values: ScheduleValues): {
 }
 
 // readSchedule turns the form fields into the ISO values expected by the API.
-// The hidden `opens_at`/`closes_at` fields carry the browser-converted UTC
-// values; the visible `_local` fields are the fallback when JavaScript is
-// disabled.
+// The hidden `opens_at`/`closes_at` fields carry the exact instants converted
+// by the browser. The visible datetime fields are inputs only: they are
+// disabled without JavaScript because a timezone-less wall clock cannot be
+// resolved on the server.
 export function readSchedule(form: FormData): ScheduleResult {
 	const opensIso = String(form.get('opens_at') ?? '').trim();
 	const closesIso = String(form.get('closes_at') ?? '').trim();
-	const opensLocal = String(form.get('opens_at_local') ?? '').trim();
-	const closesLocal = String(form.get('closes_at_local') ?? '').trim();
 
-	const opensRaw = opensIso || opensLocal;
-	const closesRaw = closesIso || closesLocal;
-	const opensDate = opensRaw ? new Date(opensRaw) : null;
-	const closesDate = closesRaw ? new Date(closesRaw) : null;
+	const opensDate = opensIso ? new Date(opensIso) : null;
+	const closesDate = closesIso ? new Date(closesIso) : null;
 
 	const values: ScheduleValues = { opensAt: null, closesAt: null };
 
