@@ -1737,10 +1737,12 @@ components:
         opens_at:
           type: string
           format: date-time
+          readOnly: true
           description: Scheduled automatic opening. Cleared once consumed.
         closes_at:
           type: string
           format: date-time
+          readOnly: true
           description: Scheduled automatic closing. Cleared once consumed.
         has_been_opened:
           type: boolean
@@ -1836,11 +1838,11 @@ components:
         opens_at:
           type: string
           format: date-time
-          description: Automatically open the three club elections at this date and time.
+          description: Automatically open the three club elections at this date and time. Omit when not scheduled (null is rejected).
         closes_at:
           type: string
           format: date-time
-          description: Automatically close the three club elections at this date and time.
+          description: Automatically close the three club elections at this date and time. Omit when not scheduled (null is rejected).
         voter_group_uuids:
           type: array
           maxItems: 50
@@ -1878,11 +1880,11 @@ components:
         opens_at:
           type: string
           format: date-time
-          description: Automatically open the election at this date and time.
+          description: Automatically open the election at this date and time. Omit when not scheduled (null is rejected).
         closes_at:
           type: string
           format: date-time
-          description: Automatically close the election at this date and time. Must be after opens_at when both are set.
+          description: Automatically close the election at this date and time. Must be after opens_at when both are set. Omit when not scheduled (null is rejected).
         voter_group_uuids:
           type: array
           maxItems: 50
