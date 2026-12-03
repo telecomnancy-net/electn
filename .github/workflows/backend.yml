@@ -1,0 +1,45 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ElectTNBackend/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'ElectTNBackend/**'
+      - '.github/workflows/backend.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: electtn_test
+          POSTGRES_USER: electTN
+          POSTGRES_PASSWORD: devpassword
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U electTN -d electtn_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: ElectTNBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ElectTNBackend/go.mod
+          cache-dependency-path: ElectTNBackend/go.sum
+      - name: Build
+        run: go build ./...
+      - name: Test
+        run: go test ./cmd/... ./internal/... -count=1
+        env:
+          TEST_DATABASE_URL: postgres://electTN:devpassword@localhost:5432/electtn_test?sslmode=disable

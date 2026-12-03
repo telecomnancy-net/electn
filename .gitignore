@@ -1,0 +1,13 @@
+# Local secrets and runtime state (per-app .env files are covered by their own
+# .gitignore files; this one covers the compose stack and shared artifacts).
+.env
+.env.*
+!.env.example
+
+# Local-only artifacts: review notes and terminal session dumps.
+review.md
+review.md.back
+ElectTNBackend/typescript
+
+# OS / editor
+.DS_Store

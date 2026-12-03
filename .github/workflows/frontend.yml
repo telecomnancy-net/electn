@@ -1,0 +1,39 @@
+name: Frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ElecTnFront/**'
+      - 'ElectTNBackend/internal/api/openapi.yml'
+      - '.github/workflows/frontend.yml'
+  pull_request:
+    paths:
+      - 'ElecTnFront/**'
+      - 'ElectTNBackend/internal/api/openapi.yml'
+      - '.github/workflows/frontend.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ElecTnFront
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ElecTnFront/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Regenerate the API schema
+        run: pnpm generate:api
+      - name: Fail if the committed schema is stale
+        run: git diff --exit-code -- src/lib/api/schema.d.ts
+      - run: pnpm check
+      - run: pnpm lint
+      - run: pnpm build

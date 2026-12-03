@@ -1,0 +1,70 @@
+# Production stack: only the frontend is published. The backend and PostgreSQL
+# stay on the internal network, so every request reaches the backend through the
+# BFF (which is what makes TRUST_PROXY=true safe).
+#
+# Required variables are declared in .env.example; copy it to .env and fill in
+# the secrets. `docker compose --env-file .env up -d --build`.
+name: electtn
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-electTN}
+      POSTGRES_USER: ${POSTGRES_USER:-electTN}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required (see .env.example)}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./ElectTNBackend
+      dockerfile: Dockerfile
+    environment:
+      APP_MODE: production
+      PORT: "8080"
+      # The password must be URL-encoded if it contains reserved characters.
+      DATABASE_URL: postgres://${POSTGRES_USER:-electTN}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-electTN}?sslmode=disable
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required (>= 32 chars)}
+      # PUBLIC_URL is the public origin of the frontend, without a trailing slash.
+      APP_URL: "${PUBLIC_URL:?PUBLIC_URL is required (e.g. https://vote.example.tn)}/"
+      ALLOWED_ORIGINS: ${PUBLIC_URL:?PUBLIC_URL is required (e.g. https://vote.example.tn)}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
+      GOOGLE_REDIRECT_URL: ${PUBLIC_URL:?PUBLIC_URL is required (e.g. https://vote.example.tn)}/auth/callback
+      # Safe here because the backend port is not published: the only path in
+      # is the frontend BFF.
+      TRUST_PROXY: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./ElecTnFront
+      dockerfile: Dockerfile
+    environment:
+      # Public HTTPS origin. Do not add a trailing slash.
+      ORIGIN: ${PUBLIC_URL:?PUBLIC_URL is required (e.g. https://vote.example.tn)}
+      API_INTERNAL_URL: http://backend:8080
+      # Uncomment and set these when a reverse proxy terminates TLS in front of
+      # this container (ORIGIN still has to match the public URL).
+      # PROTOCOL_HEADER: x-forwarded-proto
+      # HOST_HEADER: x-forwarded-host
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONT_PORT:-3000}:3000"
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
