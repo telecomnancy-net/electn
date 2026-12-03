@@ -20,7 +20,7 @@ services:
   app:
     build:
       context: ../..
-      dockerfile: deployments/dockers/Dockerfile
+      dockerfile: Dockerfile
     environment:
       APP_MODE: development
       DATABASE_URL: postgres://${POSTGRES_USER:-electTN}:${POSTGRES_PASSWORD:-devpassword}@postgres/${POSTGRES_DB:-electTN}?sslmode=disable
