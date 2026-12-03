@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+	--paper: #f6f6f8;
+	--surface: #ffffff;
+	--line: #dcdee3;
+	--ink: #16181d;
+	--muted: #5c6270;
+}
+
+.dark {
+	--paper: #0d0e11;
+	--surface: #15171c;
+	--line: #2a2d35;
+	--ink: #e8e9ee;
+	--muted: #9aa1ad;
+}
+
+@theme {
+	--color-accent-50: #fbf0f6;
+	--color-accent-100: #f6dced;
+	--color-accent-200: #ecb8d9;
+	--color-accent-300: #dd86bd;
+	--color-accent-400: #c34c99;
+	--color-accent-500: #9b1578;
+	--color-accent-600: #7c005a;
+	--color-accent-700: #650049;
+	--color-accent-800: #4f0039;
+	--color-accent-900: #3c002b;
+
+	--font-sans:
+		ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+@theme inline {
+	--color-paper: var(--paper);
+	--color-surface: var(--surface);
+	--color-line: var(--line);
+	--color-ink: var(--ink);
+	--color-muted: var(--muted);
+}
+
+@layer base {
+	body {
+		@apply bg-paper text-ink antialiased;
+	}
+
+	::selection {
+		@apply bg-accent-600 text-white;
+	}
+}
+
+@layer components {
+	.card {
+		@apply border border-line bg-surface;
+	}
+
+	.label {
+		@apply text-[0.6875rem] font-semibold tracking-[0.09em] text-muted uppercase;
+	}
+
+	.btn {
+		@apply inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 disabled:cursor-not-allowed disabled:opacity-60;
+	}
+
+	.btn-sm {
+		@apply px-3 py-1.5 text-xs;
+	}
+
+	.btn-primary {
+		@apply bg-accent-600 text-white hover:bg-accent-700;
+	}
+
+	.btn-outline {
+		@apply border border-line text-ink hover:border-ink/40 hover:bg-paper;
+	}
+
+	.btn-danger {
+		@apply border border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-500/10;
+	}
+
+	.field {
+		@apply w-full border border-line bg-surface px-3 py-2 text-sm text-ink transition-colors outline-none placeholder:text-muted/70 focus:border-accent-600 focus:ring-1 focus:ring-accent-600;
+	}
+
+	.link {
+		@apply text-accent-600 underline-offset-2 hover:underline dark:text-accent-300;
+	}
+}

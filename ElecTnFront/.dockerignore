@@ -1,0 +1,12 @@
+# Keep the build context small and never send local secrets to the daemon.
+node_modules
+.svelte-kit
+build
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vscode
