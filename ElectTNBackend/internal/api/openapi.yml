@@ -1,0 +1,2076 @@
+openapi: 3.0.3
+info:
+  title: Election Backend API
+  description: RESTful API for managing elections, candidacies, and votes
+  version: 1.0.0
+servers:
+  # Relative URL: the API is served from the same origin as the frontend.
+  # A concrete host here would make the request validator reject every
+  # request whose Host header does not match (e.g. in production).
+  - url: /
+    description: Same-origin server
+
+paths:
+  /health:
+    get:
+      summary: Health check endpoint
+      operationId: getHealth
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "healthy"
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /auth/google:
+    get:
+      summary: Start OAuth2 flow with Google
+      operationId: getAuthGoogle
+      responses:
+        "302":
+          description: Redirect to Google OAuth
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/callback:
+    get:
+      summary: OAuth2 callback from Google
+      operationId: getAuthCallback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error_description
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to application after successful authentication
+          headers:
+            Location:
+              schema:
+                type: string
+              description: URL to redirect to after successful authentication
+        "400":
+          description: Invalid callback parameters or OAuth error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/logout:
+    get:
+      summary: Logout current user
+      operationId: getAuthLogout
+      security:
+        - SessionAuth: []
+      responses:
+        "200":
+          description: Logout successful
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/me:
+    get:
+      summary: Get current user profile
+      operationId: getAuthMe
+      security:
+        - SessionAuth: []
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections:
+    get:
+      summary: List all elections
+      operationId: getElections
+      responses:
+        "200":
+          description: List of elections
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  elections:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Election"
+    post:
+      summary: Create a new election (admin only)
+      operationId: postElections
+      security:
+        - SessionAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateElectionRequest"
+      responses:
+        "201":
+          description: Election created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Election"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}:
+    get:
+      summary: Get election details
+      operationId: getElection
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Election details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Election"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      summary: Update election (admin only)
+      operationId: putElection
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateElectionRequest"
+      responses:
+        "200":
+          description: Election updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Election"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete election (admin only)
+      operationId: deleteElection
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Election deleted successfully
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/open:
+    post:
+      summary: Open or close an election (admin only)
+      operationId: postElectionOpen
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_open:
+                  type: boolean
+      responses:
+        "200":
+          description: Election status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Election"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/candidacies:
+    get:
+      summary: List candidacies for an election
+      operationId: getElectionCandidacies
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List of candidacies
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  candidacies:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Candidacy"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: Submit candidacy for an election (authenticated user)
+      operationId: postElectionCandidacy
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitCandidacyRequest"
+      responses:
+        "201":
+          description: Candidacy submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidacy"
+        "400":
+          description: Cannot submit candidacy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The user is not a member of an allowed voting group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/candidacies/manual:
+    post:
+      summary: Add a manually created candidate (admin or election creator)
+      operationId: postElectionManualCandidacy
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateManualCandidacyRequest"
+      responses:
+        "201":
+          description: Candidate created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidacy"
+        "400":
+          description: Invalid name, invalid logo, or election already open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin or election creator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A candidate with this name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/candidacies/{candidacyUuid}:
+    delete:
+      summary: Remove a manually created candidate (admin or election creator)
+      operationId: deleteElectionCandidacy
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: candidacyUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Candidate removed successfully
+        "400":
+          description: The election is open or uses account candidacies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin or election creator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election or candidacy not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The election is already open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/candidacies/{candidacyUuid}/logo:
+    put:
+      summary: Set or replace a candidate logo (admin or election creator)
+      operationId: putCandidacyLogo
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: candidacyUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CandidacyLogoUpload"
+      responses:
+        "204":
+          description: Logo stored successfully
+        "400":
+          description: Unsupported image, image too large, or election already open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin or election creator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election or candidacy not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The election is already open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Remove a candidate logo (admin or election creator)
+      operationId: deleteCandidacyLogo
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: candidacyUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Logo removed successfully
+        "400":
+          description: The election is open or uses account candidacies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin or election creator access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election, candidacy or logo not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The election is already open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /candidacies/{candidacyUuid}/logo:
+    get:
+      summary: Get a candidate logo (public)
+      operationId: getCandidacyLogo
+      parameters:
+        - name: candidacyUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: v
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Cache-busting version, usually logo_updated_at.
+      responses:
+        "200":
+          description: Candidate logo image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Candidacy or logo not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/vote:
+    get:
+      summary: Get if the user has voted for this election
+      operationId: getElectionVote
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: User has voted for this election
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  hasVoted:
+                    type: boolean
+                    description: Whether the user has voted for this election
+                  is_blank:
+                    type: boolean
+                    description: Whether the recorded vote is a blank vote
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: Vote for a candidate or cast a blank vote
+      operationId: postElectionVote
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                candidacy_uuid:
+                  type: string
+                  format: uuid
+                  description: UUID of the candidate to vote for. Omit when blank_vote is true.
+                blank_vote:
+                  type: boolean
+                  default: false
+                  description: Cast a blank vote. Mutually exclusive with candidacy_uuid.
+      responses:
+        "201":
+          description: Vote submitted successfully
+        "400":
+          description: Invalid request (candidacy_uuid and blank_vote are both set or both missing)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The user is not a member of an allowed candidacy group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election or candidacy not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Conflict (already voted or election closed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/results:
+    get:
+      summary: Get election results (admin only)
+      operationId: getElectionResults
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Election results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElectionResults"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/live:
+    get:
+      summary: Get live election results (if enabled)
+      operationId: getElectionLive
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Live election results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElectionResults"
+        "403":
+          description: Live results are not enabled for this election
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /elections/{electionUuid}/eligibility:
+    get:
+      summary: Get the current user's voting and candidacy eligibility
+      operationId: getElectionEligibility
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Eligibility for the current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElectionEligibility"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /election-groups:
+    get:
+      summary: List all election groups
+      operationId: getElectionGroups
+      responses:
+        "200":
+          description: List of election groups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ElectionGroup"
+    post:
+      summary: Create a club election group with one election per role (admin only)
+      operationId: postElectionGroups
+      security:
+        - SessionAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateElectionGroupRequest"
+      responses:
+        "201":
+          description: Election group created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElectionGroup"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /election-groups/{groupUuid}:
+    get:
+      summary: Get an election group with its elections
+      operationId: getElectionGroup
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Election group details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElectionGroup"
+        "404":
+          description: Election group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete an election group and its elections (admin only)
+      operationId: deleteElectionGroup
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Election group deleted successfully
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /election-groups/{groupUuid}/open:
+    post:
+      summary: Open or close all elections in a group (admin only)
+      operationId: postElectionGroupOpen
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                is_open:
+                  type: boolean
+      responses:
+        "200":
+          description: Election group status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ElectionGroup"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /user-groups:
+    get:
+      summary: List all user groups (admin only)
+      operationId: getUserGroups
+      security:
+        - SessionAuth: [admin]
+      responses:
+        "200":
+          description: List of user groups
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserGroup"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: Create an empty user group (admin only)
+      operationId: postUserGroups
+      security:
+        - SessionAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserGroupRequest"
+      responses:
+        "201":
+          description: User group created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserGroup"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A group with this name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /user-groups/import:
+    post:
+      summary: Create a group from a CSV or add CSV members to an existing group (admin only)
+      operationId: postUserGroupsImport
+      security:
+        - SessionAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportUserGroupRequest"
+      responses:
+        "200":
+          description: Import report. The group is omitted when no row was valid and no group was created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportUserGroupResponse"
+        "400":
+          description: Invalid CSV or missing group name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Target group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A group with this name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /user-groups/{groupUuid}:
+    get:
+      summary: Get a user group (admin only)
+      operationId: getUserGroup
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: User group details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserGroup"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      summary: Update a user group (admin only)
+      operationId: putUserGroup
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserGroupRequest"
+      responses:
+        "200":
+          description: User group updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserGroup"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: A group with this name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Delete a user group (admin only)
+      operationId: deleteUserGroup
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: User group deleted
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The group is used by an election and cannot be deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /user-groups/{groupUuid}/members:
+    get:
+      summary: List members of a user group (admin only)
+      operationId: getUserGroupMembers
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 500
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        "200":
+          description: Group members
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UserGroupMember"
+                  total:
+                    type: integer
+                    format: int64
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: Add members to a user group (admin only)
+      operationId: postUserGroupMembers
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddUserGroupMembersRequest"
+      responses:
+        "200":
+          description: Members added and import report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserImportReport"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: User group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /user-groups/{groupUuid}/members/{userUuid}:
+    delete:
+      summary: Remove a member from a user group (admin only)
+      operationId: deleteUserGroupMember
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: groupUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Member removed
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Group or member not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /users:
+    get:
+      summary: List and search accounts (admin only)
+      operationId: getUsers
+      security:
+        - SessionAuth: [admin]
+      parameters:
+        - name: query
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 200
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        "200":
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+                  total:
+                    type: integer
+                    format: int64
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: Pre-create an account from an email address (admin only)
+      operationId: postUsers
+      security:
+        - SessionAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "200":
+          description: Account returned (created is false when it already existed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateUserResponse"
+        "400":
+          description: Invalid email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /users/import:
+    post:
+      summary: Pre-create accounts from a CSV (admin only)
+      operationId: postUsersImport
+      security:
+        - SessionAuth: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportUsersRequest"
+      responses:
+        "200":
+          description: Import report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserImportReport"
+        "400":
+          description: Invalid CSV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        is_admin:
+          type: boolean
+          readOnly: true
+        last_login_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Null until the account is claimed through Google OAuth.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        session_id:
+          type: string
+
+    UserGroup:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+        created_by_uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        member_count:
+          type: integer
+          format: int64
+          readOnly: true
+        election_count:
+          type: integer
+          format: int64
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    UserGroupMember:
+      type: object
+      properties:
+        user_uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        added_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_login_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    UserImportItem:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+          maxLength: 255
+        line:
+          type: integer
+          description: Optional CSV line number used in import reports.
+
+    ImportSkip:
+      type: object
+      properties:
+        line:
+          type: integer
+        email:
+          type: string
+        reason:
+          type: string
+          description: "invalid_email, missing_email, duplicate_email, ..."
+
+    UserImportReport:
+      type: object
+      properties:
+        total_rows:
+          type: integer
+        created_users:
+          type: integer
+        existing_users:
+          type: integer
+        added_members:
+          type: integer
+        already_members:
+          type: integer
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportSkip"
+
+    CreateUserGroupRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+
+    UpdateUserGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+
+    AddUserGroupMembersRequest:
+      type: object
+      required:
+        - members
+      properties:
+        members:
+          type: array
+          maxItems: 2000
+          items:
+            $ref: "#/components/schemas/UserImportItem"
+
+    ImportUserGroupRequest:
+      type: object
+      required:
+        - csv
+      properties:
+        group_uuid:
+          type: string
+          format: uuid
+          description: Add the CSV members to this existing group. Omit to create a new group.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Required when group_uuid is omitted.
+        description:
+          type: string
+          maxLength: 1000
+        csv:
+          type: string
+          maxLength: 409600
+          description: UTF-8 CSV content with an email column and an optional name column.
+
+    ImportUserGroupResponse:
+      type: object
+      properties:
+        group:
+          $ref: "#/components/schemas/UserGroup"
+        report:
+          $ref: "#/components/schemas/UserImportReport"
+
+    CreateUserRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+          maxLength: 255
+        is_admin:
+          type: boolean
+          default: false
+
+    CreateUserResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        created:
+          type: boolean
+
+    ImportUsersRequest:
+      type: object
+      required:
+        - csv
+      properties:
+        csv:
+          type: string
+          maxLength: 409600
+          description: UTF-8 CSV content with an email column and an optional name column.
+
+    ElectionEligibility:
+      type: object
+      properties:
+        is_open:
+          type: boolean
+        voter_restricted:
+          type: boolean
+        candidate_restricted:
+          type: boolean
+        is_voter:
+          type: boolean
+        is_candidate:
+          type: boolean
+        can_vote:
+          type: boolean
+        can_candidacy:
+          type: boolean
+
+    Election:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+        description:
+          type: string
+        is_open:
+          type: boolean
+          readOnly: true
+        opens_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Scheduled automatic opening. Cleared once consumed.
+        closes_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Scheduled automatic closing. Cleared once consumed.
+        has_been_opened:
+          type: boolean
+          readOnly: true
+          description: True once the election has been opened at least once. After that, closing it ends the candidacy phase.
+        is_live_results:
+          type: boolean
+        manual_candidacies:
+          type: boolean
+          readOnly: true
+          description: When true, the organiser creates the candidates and users cannot submit a candidacy.
+        group_uuid:
+          type: string
+          format: uuid
+          description: UUID of the election group when this election belongs to a club
+        role:
+          type: string
+          description: Role of this election inside its group (president, secretary, treasurer)
+        voter_group_uuids:
+          type: array
+          readOnly: true
+          description: Groups allowed to vote. Empty means the election is open to everyone.
+          items:
+            type: string
+            format: uuid
+        candidate_group_uuids:
+          type: array
+          readOnly: true
+          description: Groups allowed to submit a candidacy. Empty means open to everyone.
+          items:
+            type: string
+            format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by_uuid:
+          type: string
+          format: uuid
+          readOnly: true
+
+    ElectionGroup:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+        description:
+          type: string
+        created_by_uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        elections:
+          type: array
+          items:
+            $ref: "#/components/schemas/Election"
+
+    CreateElectionGroupRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+        is_live_results:
+          type: boolean
+          default: false
+        manual_candidacies:
+          type: boolean
+          default: false
+          description: Create the candidates manually instead of letting users submit a candidacy.
+        opens_at:
+          type: string
+          format: date-time
+          description: Automatically open the three club elections at this date and time. Omit when not scheduled (null is rejected).
+        closes_at:
+          type: string
+          format: date-time
+          description: Automatically close the three club elections at this date and time. Omit when not scheduled (null is rejected).
+        voter_group_uuids:
+          type: array
+          maxItems: 50
+          description: Groups allowed to vote in all three club elections. Empty means open to everyone.
+          items:
+            type: string
+            format: uuid
+        candidate_group_uuids:
+          type: array
+          maxItems: 50
+          description: Groups allowed to submit a candidacy in all three club elections.
+          items:
+            type: string
+            format: uuid
+
+    CreateElectionRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+        is_live_results:
+          type: boolean
+          default: false
+        manual_candidacies:
+          type: boolean
+          default: false
+          description: Create the candidates manually instead of letting users submit a candidacy.
+        opens_at:
+          type: string
+          format: date-time
+          description: Automatically open the election at this date and time. Omit when not scheduled (null is rejected).
+        closes_at:
+          type: string
+          format: date-time
+          description: Automatically close the election at this date and time. Must be after opens_at when both are set. Omit when not scheduled (null is rejected).
+        voter_group_uuids:
+          type: array
+          maxItems: 50
+          description: Groups allowed to vote. Empty means open to everyone.
+          items:
+            type: string
+            format: uuid
+        candidate_group_uuids:
+          type: array
+          maxItems: 50
+          description: Groups allowed to submit a candidacy. Empty means open to everyone.
+          items:
+            type: string
+            format: uuid
+
+    UpdateElectionRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+        is_live_results:
+          type: boolean
+        opens_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: New automatic opening date. Null clears it; omit to leave it unchanged.
+        closes_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: New automatic closing date. Null clears it; omit to leave it unchanged.
+        voter_group_uuids:
+          type: array
+          maxItems: 50
+          description: Replace the voting audience. Omit to leave it unchanged; empty means open to everyone.
+          items:
+            type: string
+            format: uuid
+        candidate_group_uuids:
+          type: array
+          maxItems: 50
+          description: Replace the candidacy audience. Omit to leave it unchanged; empty means open to everyone.
+          items:
+            type: string
+            format: uuid
+        apply_to_group:
+          type: boolean
+          default: false
+          description: When the election belongs to a club, apply the audience changes to all three elections.
+
+    Candidacy:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        user_uuid:
+          type: string
+          format: uuid
+          readOnly: true
+          description: Absent when the candidate was created manually by the organiser.
+        election_uuid:
+          type: string
+          format: uuid
+          readOnly: true
+        user_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+          description: Entity name for a manually created candidate.
+        message:
+          type: string
+          maxLength: 500
+          description: Optional message attached to the candidacy
+        has_logo:
+          type: boolean
+          readOnly: true
+        logo_updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    CreateManualCandidacyRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        message:
+          type: string
+          maxLength: 500
+          description: Optional description shown to voters
+        logo:
+          $ref: "#/components/schemas/CandidacyLogoUpload"
+
+    CandidacyLogoUpload:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: string
+          format: byte
+          description: Base64-encoded PNG, JPEG or WebP image (256 KB maximum).
+        content_type:
+          type: string
+          description: Ignored; the real format is detected from the image bytes.
+
+    SubmitCandidacyRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 500
+          description: Optional message attached to the candidacy
+
+    ElectionResults:
+      type: object
+      properties:
+        election_uuid:
+          type: string
+          format: uuid
+        election_title:
+          type: string
+        total_votes:
+          type: integer
+          format: int32
+        blank_votes:
+          type: integer
+          format: int32
+        blank_percentage:
+          type: number
+          format: float
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/ElectionResult"
+
+    ElectionResult:
+      type: object
+      properties:
+        candidacy_uuid:
+          type: string
+          format: uuid
+        candidate_name:
+          type: string
+        vote_count:
+          type: integer
+          format: int32
+        percentage:
+          type: number
+          format: float
+        has_logo:
+          type: boolean
+        logo_updated_at:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+
+  securitySchemes:
+    SessionAuth:
+      type: apiKey
+      in: cookie
+      name: election-session
