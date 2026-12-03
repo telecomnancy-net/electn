@@ -1,4 +1,5 @@
 import { API_INTERNAL_URL } from '$lib/server/api';
+import { safeReturnTo } from '$lib/server/auth';
 import { RETURN_TO_COOKIE_NAME, relaySetCookie } from '$lib/server/cookies';
 import type { RequestHandler } from './$types';
 
@@ -26,8 +27,11 @@ export const GET: RequestHandler = async ({ request, url, fetch }) => {
 		responseHeaders.append('set-cookie', relaySetCookie(raw, secure));
 	}
 
-	const returnTo = url.searchParams.get('returnTo');
-	if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+	// safeReturnTo resolves the value against the current origin, so a
+	// protocol-relative payload such as `/\evil.com` cannot escape it.
+	const rawReturnTo = url.searchParams.get('returnTo');
+	if (rawReturnTo) {
+		const returnTo = safeReturnTo(rawReturnTo, url.origin);
 		responseHeaders.append(
 			'set-cookie',
 			`${RETURN_TO_COOKIE_NAME}=${encodeURIComponent(returnTo)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${

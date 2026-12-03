@@ -1,15 +1,14 @@
 import { API_INTERNAL_URL } from '$lib/server/api';
+import { safeReturnTo } from '$lib/server/auth';
 import { RETURN_TO_COOKIE_NAME, clearReturnToCookie, relaySetCookie } from '$lib/server/cookies';
 import type { RequestHandler } from './$types';
 
-function safeReturnTo(value: string | undefined): string {
-	if (value && value.startsWith('/') && !value.startsWith('//')) return value;
-	return '/elections';
-}
-
 export const GET: RequestHandler = async ({ request, url, cookies, fetch }) => {
 	const secure = url.protocol === 'https:';
-	const returnTo = safeReturnTo(cookies.get(RETURN_TO_COOKIE_NAME));
+	// Compare the parsed URL origin instead of prefixing the raw string: the
+	// browser normalises `/\evil.com` to `https://evil.com`, which a
+	// `startsWith('//')` check would let through.
+	const returnTo = safeReturnTo(cookies.get(RETURN_TO_COOKIE_NAME), url.origin);
 
 	const responseHeaders = new Headers();
 	responseHeaders.append('set-cookie', clearReturnToCookie(secure));
