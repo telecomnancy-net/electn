@@ -610,12 +610,12 @@ export interface components {
              * Format: date-time
              * @description Scheduled automatic opening. Cleared once consumed.
              */
-            opens_at?: string;
+            readonly opens_at?: string;
             /**
              * Format: date-time
              * @description Scheduled automatic closing. Cleared once consumed.
              */
-            closes_at?: string;
+            readonly closes_at?: string;
             /** @description True once the election has been opened at least once. After that, closing it ends the candidacy phase. */
             readonly has_been_opened?: boolean;
             is_live_results?: boolean;
@@ -664,12 +664,12 @@ export interface components {
             manual_candidacies: boolean;
             /**
              * Format: date-time
-             * @description Automatically open the three club elections at this date and time.
+             * @description Automatically open the three club elections at this date and time. Omit when not scheduled (null is rejected).
              */
             opens_at?: string;
             /**
              * Format: date-time
-             * @description Automatically close the three club elections at this date and time.
+             * @description Automatically close the three club elections at this date and time. Omit when not scheduled (null is rejected).
              */
             closes_at?: string;
             /** @description Groups allowed to vote in all three club elections. Empty means open to everyone. */
@@ -689,12 +689,12 @@ export interface components {
             manual_candidacies: boolean;
             /**
              * Format: date-time
-             * @description Automatically open the election at this date and time.
+             * @description Automatically open the election at this date and time. Omit when not scheduled (null is rejected).
              */
             opens_at?: string;
             /**
              * Format: date-time
-             * @description Automatically close the election at this date and time. Must be after opens_at when both are set.
+             * @description Automatically close the election at this date and time. Must be after opens_at when both are set. Omit when not scheduled (null is rejected).
              */
             closes_at?: string;
             /** @description Groups allowed to vote. Empty means open to everyone. */
