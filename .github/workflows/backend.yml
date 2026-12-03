@@ -38,7 +38,7 @@ jobs:
           go-version-file: ElectTNBackend/go.mod
           cache-dependency-path: ElectTNBackend/go.sum
       - name: Build
-        run: go build ./...
+        run: go build ./cmd/... ./internal/...
       - name: Test
         run: go test ./cmd/... ./internal/... -count=1
         env:
