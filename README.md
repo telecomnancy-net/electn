@@ -12,7 +12,7 @@ frontend).
 | `ElecTnFront/` | SvelteKit 2 / Svelte 5. Relaie `/api/*` vers le backend. |
 | `docker-compose.yml` | Stack de production : PostgreSQL + backend + frontend. |
 | `.env.example` | Variables attendues par la stack compose. |
-| `.github/workflows/` | CI filtrée par chemins (`ElecTnBackend/**`, `ElecTnFront/**`). |
+| `.github/workflows/` | CI filtrée par chemins (`ElecTnBackend/**`, `ElecTnFront/**`) et CD des images sur release. |
 
 ## Développement
 
@@ -61,6 +61,29 @@ Images séparées :
 docker build -t electtn-backend ElecTnBackend
 docker build -t electtn-front ElecTnFront
 ```
+
+## CD / Images publiées
+
+Publier une GitHub Release déclenche `.github/workflows/release.yml`. Les tests
+backend et frontend tournent d'abord, puis les deux images sont poussées sur
+GitHub Container Registry avec le tag de la release (par exemple `v1.2.3`) :
+
+- `ghcr.io/remif1908/electn/backend:<tag>`
+- `ghcr.io/remif1908/electn/frontend:<tag>`
+
+Une release stable pousse aussi `:latest` ; une pre-release ne pousse que son
+tag.
+
+```bash
+docker pull ghcr.io/remif1908/electn/backend:v1.2.3
+docker pull ghcr.io/remif1908/electn/frontend:v1.2.3
+```
+
+Les packages GHCR sont privés par défaut. Après la première release, rendre
+chaque package public une seule fois (Package settings → Danger Zone → Change
+visibility → Public) : les versions suivantes restent publiques. Cette étape ne
+peut pas être automatisée avec `GITHUB_TOKEN`, l'API des packages exigeant un
+PAT classique.
 
 ## Tests
 

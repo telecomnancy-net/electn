@@ -30,6 +30,7 @@ Frontend, from `ElecTnFront/` (pnpm only):
 - Backend image: `docker build -t electtn-backend ElecTnBackend` (Dockerfile at the app root).
 - Frontend image: `docker build -t electtn-front ElecTnFront`.
 - Full stack: copy `.env.example` to `.env`, fill the secrets, then `docker compose up -d --build`. Only the frontend port is published; the backend is reachable through the BFF only, which is why `TRUST_PROXY=true` is set there.
+- Publishing a GitHub Release runs `.github/workflows/release.yml`: the backend and frontend test workflows are reused through `workflow_call`, then both images are pushed to `ghcr.io/<owner>/electn/{backend,frontend}:<release tag>` (plus `latest` for stable releases). GHCR packages are private by default, so flip each package to public once after the first release.
 - `PUBLIC_URL` drives `APP_URL`, `ALLOWED_ORIGINS`, `GOOGLE_REDIRECT_URL` and `ORIGIN`; it must be HTTPS because production config validation rejects plain HTTP.
 
 ## Testing quirks

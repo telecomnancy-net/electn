@@ -12,6 +12,7 @@ on:
       - 'ElecTnFront/**'
       - 'ElecTnBackend/internal/api/openapi.yml'
       - '.github/workflows/frontend.yml'
+  workflow_call:
 
 jobs:
   build:

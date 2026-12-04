@@ -10,6 +10,7 @@ on:
     paths:
       - 'ElecTnBackend/**'
       - '.github/workflows/backend.yml'
+  workflow_call:
 
 jobs:
   test:
