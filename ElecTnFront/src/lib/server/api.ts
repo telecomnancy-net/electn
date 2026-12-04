@@ -6,11 +6,25 @@ export const API_INTERNAL_URL = (env.API_INTERNAL_URL || 'http://localhost:8080'
 	''
 );
 
+// clientIp returns the browser address as seen by this server. adapter-node
+// reads it from ADDRESS_HEADER when configured, otherwise from the socket. It
+// throws when ADDRESS_HEADER is set but missing, so callers get null and the
+// backend falls back to the connection address instead of failing the request.
+export function clientIp(event: Pick<RequestEvent, 'getClientAddress'>): string | null {
+	try {
+		return event.getClientAddress();
+	} catch {
+		return null;
+	}
+}
+
 function forwardHeaders(event: RequestEvent, init: RequestInit): Headers {
 	const headers = new Headers(init.headers);
 	const cookie = event.request.headers.get('cookie');
 	if (cookie) headers.set('cookie', cookie);
 	if (!headers.has('accept')) headers.set('accept', 'application/json');
+	const ip = clientIp(event);
+	if (ip) headers.set('x-forwarded-for', ip);
 	return headers;
 }
 

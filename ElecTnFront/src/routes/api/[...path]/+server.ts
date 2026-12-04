@@ -1,4 +1,4 @@
-import { API_INTERNAL_URL } from '$lib/server/api';
+import { API_INTERNAL_URL, clientIp } from '$lib/server/api';
 import { relaySetCookie } from '$lib/server/cookies';
 import type { RequestHandler } from './$types';
 
@@ -11,7 +11,8 @@ function jsonError(status: number, error: string, message: string): Response {
 	});
 }
 
-const handler: RequestHandler = async ({ request, params, url, fetch }) => {
+const handler: RequestHandler = async (event) => {
+	const { request, params, url, fetch } = event;
 	const method = request.method.toUpperCase();
 
 	if (METHODS_WITH_BODY.has(method)) {
@@ -32,6 +33,10 @@ const handler: RequestHandler = async ({ request, params, url, fetch }) => {
 		const value = request.headers.get(name);
 		if (value) headers.set(name, value);
 	}
+	// The backend keys its rate limits on this address; without it every user
+	// shares the frontend container's bucket.
+	const ip = clientIp(event);
+	if (ip) headers.set('x-forwarded-for', ip);
 
 	let body: ArrayBuffer | undefined;
 	if (METHODS_WITH_BODY.has(method)) {

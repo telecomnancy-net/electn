@@ -42,7 +42,8 @@ Frontend, from `ElecTnFront/` (pnpm only):
 - Session cookie: `election-session`, signed and encrypted by gorilla/sessions. The BFF relays it and strips `Domain`.
 - OAuth: browser → BFF `/auth/login` → backend `/auth/google` → Google → BFF `/auth/callback` → backend. `APP_URL` and `GOOGLE_REDIRECT_URL` must point at the frontend, never at backend endpoints.
 - Backend loads `ElecTnBackend/.env` via godotenv; validation is in `internal/config/config.go`. Production requires `SESSION_SECRET` ≥ 32 chars, explicit `ALLOWED_ORIGINS` and `GOOGLE_REDIRECT_URL`, and HTTPS URLs.
-- `TRUST_PROXY=true` only when the backend is reachable exclusively through the BFF; otherwise rate limiting keys every user to the BFF IP.
+- `TRUST_PROXY=true` only when the backend is reachable exclusively through the BFF; otherwise rate limiting keys every user to the BFF IP. The BFF always overwrites `X-Forwarded-For` with `getClientAddress()` so the backend sees the real browser address.
+- Behind an external reverse proxy, set `ADDRESS_HEADER=x-forwarded-for` (and `XFF_DEPTH`) on the frontend container, otherwise `getClientAddress()` returns the proxy address and the rate limits collapse into a single bucket.
 
 ## Gotchas
 - Svelte 5 runes are forced globally in `svelte.config.js`; use `$state`, `$derived`, `$props`, not legacy stores.

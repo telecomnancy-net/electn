@@ -1,9 +1,10 @@
-import { API_INTERNAL_URL } from '$lib/server/api';
+import { API_INTERNAL_URL, clientIp } from '$lib/server/api';
 import { safeReturnTo } from '$lib/server/auth';
 import { RETURN_TO_COOKIE_NAME, clearReturnToCookie, relaySetCookie } from '$lib/server/cookies';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ request, url, cookies, fetch }) => {
+export const GET: RequestHandler = async (event) => {
+	const { request, url, cookies, fetch } = event;
 	const secure = url.protocol === 'https:';
 	// Compare the parsed URL origin instead of prefixing the raw string: the
 	// browser normalises `/\evil.com` to `https://evil.com`, which a
@@ -13,11 +14,15 @@ export const GET: RequestHandler = async ({ request, url, cookies, fetch }) => {
 	const responseHeaders = new Headers();
 	responseHeaders.append('set-cookie', clearReturnToCookie(secure));
 
+	const upstreamHeaders = new Headers({ cookie: request.headers.get('cookie') ?? '' });
+	const ip = clientIp(event);
+	if (ip) upstreamHeaders.set('x-forwarded-for', ip);
+
 	let upstream: Response;
 	try {
 		upstream = await fetch(`${API_INTERNAL_URL}/auth/callback${url.search}`, {
 			redirect: 'manual',
-			headers: { cookie: request.headers.get('cookie') ?? '' }
+			headers: upstreamHeaders
 		});
 	} catch {
 		return new Response(

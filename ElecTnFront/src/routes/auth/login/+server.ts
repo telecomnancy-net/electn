@@ -1,17 +1,22 @@
-import { API_INTERNAL_URL } from '$lib/server/api';
+import { API_INTERNAL_URL, clientIp } from '$lib/server/api';
 import { safeReturnTo } from '$lib/server/auth';
 import { RETURN_TO_COOKIE_NAME, relaySetCookie } from '$lib/server/cookies';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ request, url, fetch }) => {
+export const GET: RequestHandler = async (event) => {
+	const { request, url, fetch } = event;
 	const responseHeaders = new Headers();
 	const secure = url.protocol === 'https:';
+
+	const upstreamHeaders = new Headers({ cookie: request.headers.get('cookie') ?? '' });
+	const ip = clientIp(event);
+	if (ip) upstreamHeaders.set('x-forwarded-for', ip);
 
 	let upstream: Response;
 	try {
 		upstream = await fetch(`${API_INTERNAL_URL}/auth/google`, {
 			redirect: 'manual',
-			headers: { cookie: request.headers.get('cookie') ?? '' }
+			headers: upstreamHeaders
 		});
 	} catch {
 		return new Response(
