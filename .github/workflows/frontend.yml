@@ -5,12 +5,12 @@ on:
     branches: [main]
     paths:
       - 'ElecTnFront/**'
-      - 'ElectTNBackend/internal/api/openapi.yml'
+      - 'ElecTnBackend/internal/api/openapi.yml'
       - '.github/workflows/frontend.yml'
   pull_request:
     paths:
       - 'ElecTnFront/**'
-      - 'ElectTNBackend/internal/api/openapi.yml'
+      - 'ElecTnBackend/internal/api/openapi.yml'
       - '.github/workflows/frontend.yml'
 
 jobs:

@@ -5,7 +5,7 @@ A RESTful API for managing elections, candidacies, and votes built with Go and E
 ## 🏗️ Project Structure
 
 ```
-ElectTNBackend/
+ElecTnBackend/
 ├── cmd/server/              # Application entry point
 ├── internal/                # Private application code
 │   ├── api/                # Generated API code and OpenAPI spec

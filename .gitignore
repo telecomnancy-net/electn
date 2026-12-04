@@ -7,7 +7,7 @@
 # Local-only artifacts: review notes and terminal session dumps.
 review.md
 review.md.back
-ElectTNBackend/typescript
+ElecTnBackend/typescript
 
 # OS / editor
 .DS_Store

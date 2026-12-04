@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - 'ElectTNBackend/**'
+      - 'ElecTnBackend/**'
       - '.github/workflows/backend.yml'
   pull_request:
     paths:
-      - 'ElectTNBackend/**'
+      - 'ElecTnBackend/**'
       - '.github/workflows/backend.yml'
 
 jobs:
@@ -30,13 +30,13 @@ jobs:
           --health-retries 5
     defaults:
       run:
-        working-directory: ElectTNBackend
+        working-directory: ElecTnBackend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: ElectTNBackend/go.mod
-          cache-dependency-path: ElectTNBackend/go.sum
+          go-version-file: ElecTnBackend/go.mod
+          cache-dependency-path: ElecTnBackend/go.sum
       - name: Build
         run: go build ./cmd/... ./internal/...
       - name: Test

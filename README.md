@@ -8,18 +8,18 @@ frontend).
 
 | Chemin | Rôle |
 | --- | --- |
-| `ElectTNBackend/` | Go 1.24, Echo, GORM, PostgreSQL. Contrat HTTP dans `internal/api/openapi.yml`. |
+| `ElecTnBackend/` | Go 1.24, Echo, GORM, PostgreSQL. Contrat HTTP dans `internal/api/openapi.yml`. |
 | `ElecTnFront/` | SvelteKit 2 / Svelte 5. Relaie `/api/*` vers le backend. |
 | `docker-compose.yml` | Stack de production : PostgreSQL + backend + frontend. |
 | `.env.example` | Variables attendues par la stack compose. |
-| `.github/workflows/` | CI filtrée par chemins (`ElectTNBackend/**`, `ElecTnFront/**`). |
+| `.github/workflows/` | CI filtrée par chemins (`ElecTnBackend/**`, `ElecTnFront/**`). |
 
 ## Développement
 
 Backend (Go 1.24.6+, PostgreSQL) :
 
 ```bash
-cd ElectTNBackend
+cd ElecTnBackend
 ./scripts/db.sh start
 go run ./cmd/server
 ```
@@ -33,11 +33,11 @@ pnpm dev
 ```
 
 Le frontend lit `API_INTERNAL_URL` (défaut `http://localhost:8080`). Voir
-`ElecTnFront/.env.example` et `ElectTNBackend/.env.example`.
+`ElecTnFront/.env.example` et `ElecTnBackend/.env.example`.
 
 ## Contrat API
 
-`ElectTNBackend/internal/api/openapi.yml` est l'unique source de vérité :
+`ElecTnBackend/internal/api/openapi.yml` est l'unique source de vérité :
 
 - `go generate ./...` produit `internal/api/generated.go` (oapi-codegen) ;
 - `pnpm generate:api` produit `ElecTnFront/src/lib/api/schema.d.ts` (openapi-typescript).
@@ -58,13 +58,13 @@ PostgreSQL restent sur le réseau interne. `PUBLIC_URL` doit être en HTTPS, et
 Images séparées :
 
 ```bash
-docker build -t electtn-backend ElectTNBackend
+docker build -t electtn-backend ElecTnBackend
 docker build -t electtn-front ElecTnFront
 ```
 
 ## Tests
 
 ```bash
-cd ElectTNBackend && go test ./cmd/... ./internal/... -count=1
+cd ElecTnBackend && go test ./cmd/... ./internal/... -count=1
 cd ElecTnFront && pnpm check && pnpm lint && pnpm build
 ```
