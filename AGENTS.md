@@ -48,6 +48,6 @@ Frontend, from `ElecTnFront/` (pnpm only):
 ## Gotchas
 - Svelte 5 runes are forced globally in `svelte.config.js`; use `$state`, `$derived`, `$props`, not legacy stores.
 - GORM `First(&struct)` adds the struct's non-zero primary key to the WHERE clause. After an upsert, reload into a fresh variable.
-- The schema is created by GORM `AutoMigrate` at startup; there are no migration files.
+- The schema is managed by versioned goose migrations embedded from `internal/database/migrations/` and applied at startup (`database.Migrate`). Add a new numbered `.sql` file for every schema change; never edit an already-released migration. `00001_baseline.sql` is idempotent so databases created by the former `AutoMigrate` setup are adopted in place.
 - Election lifecycle is only `is_open`; "not open" currently means "candidacies open", including after a vote was closed. Do not change transitions without confirming the intended state machine.
 - The backend README is partly stale: ignore `./generate.sh`, `docker-compose.test.yml`, `pkg/`, `generated/`, and the SHA-256 anonymous-voting claims. Trust `openapi.yml`, scripts and code.

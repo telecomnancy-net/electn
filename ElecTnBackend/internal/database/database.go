@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"elect-tn-backend/internal/config"
-	"elect-tn-backend/internal/models"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -30,45 +29,10 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
-	// Auto-migrate all models
-	if err := db.AutoMigrate(
-		&models.User{},
-		&models.UserGroup{},
-		&models.UserGroupMember{},
-		&models.ElectionGroup{},
-		&models.Election{},
-		&models.ElectionAudience{},
-		&models.Candidacy{},
-		&models.CandidacyLogo{},
-		&models.UserVoteTracking{},
-		&models.VoteCount{},
-		&models.BlankVoteCount{},
-	); err != nil {
-		return nil, fmt.Errorf("failed to migrate database: %w", err)
+	if err := Migrate(db); err != nil {
+		return nil, err
 	}
 
-	// AutoMigrate normally relaxes the column when UserUUID becomes a pointer,
-	// but an existing NOT NULL constraint is fatal for manually created
-	// candidates. The statement is idempotent when the column is already
-	// nullable.
-	if err := db.Exec("ALTER TABLE candidacies ALTER COLUMN user_uuid DROP NOT NULL").Error; err != nil {
-		return nil, fmt.Errorf("failed to relax candidacies.user_uuid: %w", err)
-	}
-
-	// Existing elections that were already opened, or that already received
-	// votes, must not fall back into the candidacy phase. This backfill is
-	// idempotent and only ever sets the flag to true.
-	if err := db.Exec(`
-		UPDATE elections
-		SET has_been_opened = true
-		WHERE is_open = true
-		   OR EXISTS (
-			SELECT 1 FROM user_vote_trackings
-			WHERE user_vote_trackings.election_uuid = elections.uuid
-		   )
-	`).Error; err != nil {
-		return nil, fmt.Errorf("failed to backfill elections.has_been_opened: %w", err)
-	}
 	return db, nil
 }
 

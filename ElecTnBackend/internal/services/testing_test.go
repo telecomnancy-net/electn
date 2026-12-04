@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"elect-tn-backend/internal/database"
 	"elect-tn-backend/internal/models"
 
 	"github.com/google/uuid"
@@ -53,24 +54,8 @@ func newTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("refusing to run destructive tests against database %q (name must contain \"test\")", databaseName)
 	}
 
-	if err := db.AutoMigrate(
-		&models.User{},
-		&models.UserGroup{},
-		&models.UserGroupMember{},
-		&models.ElectionGroup{},
-		&models.Election{},
-		&models.ElectionAudience{},
-		&models.Candidacy{},
-		&models.CandidacyLogo{},
-		&models.UserVoteTracking{},
-		&models.VoteCount{},
-		&models.BlankVoteCount{},
-	); err != nil {
+	if err := database.Migrate(db); err != nil {
 		t.Fatalf("migrate test schema: %v", err)
-	}
-
-	if err := db.Exec("ALTER TABLE candidacies ALTER COLUMN user_uuid DROP NOT NULL").Error; err != nil {
-		t.Fatalf("relax candidacies.user_uuid: %v", err)
 	}
 
 	resetTestDB(t, db)
