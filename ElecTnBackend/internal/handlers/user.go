@@ -197,26 +197,16 @@ func (s *ServerHandler) PostElectionVote(c echo.Context, electionUuid types.UUID
 }
 
 func (s *ServerHandler) GetElectionLive(c echo.Context, electionUuid types.UUID) error {
-	election, err := s.electionService.GetElection(uuid.UUID(electionUuid))
-	if err != nil {
-		if errors.Is(err, services.ErrElectionNotFound) {
-			return api.GetElectionLive404JSONResponse(apiError("not_found", "Election not found")).
-				VisitGetElectionLiveResponse(c.Response())
-		}
-		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to get election results"))
-	}
-
-	if !election.IsLiveResults {
-		return api.GetElectionLive403JSONResponse(
-			apiError("forbidden", "Live results are not enabled for this election"),
-		).VisitGetElectionLiveResponse(c.Response())
-	}
-
 	results, err := s.electionService.GetElectionResults(uuid.UUID(electionUuid))
 	if err != nil {
-		if errors.Is(err, services.ErrElectionNotFound) {
+		switch {
+		case errors.Is(err, services.ErrElectionNotFound):
 			return api.GetElectionLive404JSONResponse(apiError("not_found", "Election not found")).
 				VisitGetElectionLiveResponse(c.Response())
+		case errors.Is(err, services.ErrResultsNotAvailable):
+			return api.GetElectionLive403JSONResponse(
+				apiError("forbidden", "Results are not available until the election is closed or live results are enabled"),
+			).VisitGetElectionLiveResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to get election results"))
 	}

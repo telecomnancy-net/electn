@@ -7,6 +7,7 @@ import "errors"
 var (
 	ErrElectionNotFound      = errors.New("election not found")
 	ErrElectionClosed        = errors.New("election is closed")
+	ErrResultsNotAvailable   = errors.New("results are not available yet")
 	ErrElectionGroupNotFound = errors.New("election group not found")
 	ErrCandidacyNotFound     = errors.New("candidacy not found")
 	ErrCandidacyExists       = errors.New("user already has a candidacy for this election")

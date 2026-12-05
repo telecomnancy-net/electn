@@ -8,6 +8,7 @@
 		candidacyLogoUrl,
 		isCandidacyPhase,
 		myCandidacy,
+		resultsAvailable,
 		scheduleSummary
 	} from '$lib/domain';
 
@@ -34,7 +35,7 @@
 	const candidacyMessage = $derived(
 		form && 'candidacyMessage' in form ? String(form.candidacyMessage ?? '') : ''
 	);
-	const canSeeResults = $derived(data.election.isLiveResults || user?.isAdmin === true);
+	const canSeeResults = $derived(resultsAvailable(data.election));
 
 	// An audience check that could not be loaded fails closed when the election
 	// is restricted: better to hide the form than to show one the API will reject.

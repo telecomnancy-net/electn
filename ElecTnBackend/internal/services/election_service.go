@@ -270,6 +270,13 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 	return &election, nil
 }
 
+// electionResultsAvailable reports whether results may be disclosed. Live
+// results are public as soon as the organiser enables them; otherwise the final
+// results stay hidden until the election has been closed after being opened.
+func electionResultsAvailable(election *models.Election) bool {
+	return election.IsLiveResults || (!election.IsOpen && election.HasBeenOpened)
+}
+
 func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.ElectionResults, error) {
 	var election models.Election
 	if err := s.db.Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
@@ -277,6 +284,9 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 			return nil, ErrElectionNotFound
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
+	}
+	if !electionResultsAvailable(&election) {
+		return nil, ErrResultsNotAvailable
 	}
 
 	type voteResult struct {

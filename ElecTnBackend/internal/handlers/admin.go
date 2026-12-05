@@ -196,9 +196,14 @@ func (s *ServerHandler) PostElectionOpen(c echo.Context, electionUuid types.UUID
 func (s *ServerHandler) GetElectionResults(c echo.Context, electionUuid types.UUID) error {
 	results, err := s.electionService.GetElectionResults(uuid.UUID(electionUuid))
 	if err != nil {
-		if errors.Is(err, services.ErrElectionNotFound) {
+		switch {
+		case errors.Is(err, services.ErrElectionNotFound):
 			return api.GetElectionResults404JSONResponse(apiError("not_found", "Election not found")).
 				VisitGetElectionResultsResponse(c.Response())
+		case errors.Is(err, services.ErrResultsNotAvailable):
+			return api.GetElectionResults403JSONResponse(
+				apiError("forbidden", "Results are not available until the election is closed or live results are enabled"),
+			).VisitGetElectionResultsResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to get election results"))
 	}

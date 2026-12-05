@@ -290,7 +290,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get live election results (if enabled) */
+        /** Get election results (live while enabled, final once closed) */
         get: operations["getElectionLive"];
         put?: never;
         post?: never;
@@ -1901,7 +1901,7 @@ export interface operations {
                     "application/json": components["schemas"]["ElectionResults"];
                 };
             };
-            /** @description Admin access required */
+            /** @description Admin access required, or results are not available yet */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1941,7 +1941,7 @@ export interface operations {
                     "application/json": components["schemas"]["ElectionResults"];
                 };
             };
-            /** @description Live results are not enabled for this election */
+            /** @description Results are not available yet (election still open and live results disabled) */
             403: {
                 headers: {
                     [name: string]: unknown;

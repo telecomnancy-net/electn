@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { normalizeElection, normalizeResults } from '$lib/domain';
+import { normalizeElection, normalizeResults, resultsAvailable } from '$lib/domain';
 import { apiFetch, readApiError } from '$lib/server/api';
 import type { PageServerLoad } from './$types';
 
@@ -12,6 +12,10 @@ export const load: PageServerLoad = async (event) => {
 		throw error(502, await readApiError(electionResponse));
 	}
 	const election = normalizeElection(await electionResponse.json());
+
+	if (!resultsAvailable(election)) {
+		throw error(403, "Les résultats seront disponibles une fois l'élection clôturée.");
+	}
 
 	const resultsResponse = await apiFetch(event, `/elections/${event.params.uuid}/results`);
 	if (!resultsResponse.ok) {

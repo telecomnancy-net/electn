@@ -7,6 +7,7 @@
 		audienceSummary,
 		candidateAudienceSummary,
 		groupIsOpen,
+		resultsAvailable,
 		roleLabel,
 		scheduleSummary,
 		standaloneElections
@@ -129,12 +130,14 @@
 													Candidats
 												</a>
 											{/if}
-											<a
-												href={`/admin/elections/${election.uuid}/results`}
-												class="link font-medium"
-											>
-												Résultats
-											</a>
+											{#if resultsAvailable(election)}
+												<a
+													href={`/admin/elections/${election.uuid}/results`}
+													class="link font-medium"
+												>
+													Résultats
+												</a>
+											{/if}
 										</span>
 									</li>
 									<li class="py-1 text-xs text-muted">
@@ -198,12 +201,14 @@
 										</a>
 									{/if}
 
-									<a
-										href={`/admin/elections/${election.uuid}/results`}
-										class="btn btn-outline btn-sm"
-									>
-										Résultats
-									</a>
+									{#if resultsAvailable(election)}
+										<a
+											href={`/admin/elections/${election.uuid}/results`}
+											class="btn btn-outline btn-sm"
+										>
+											Résultats
+										</a>
+									{/if}
 
 									<form
 										method="POST"

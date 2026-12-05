@@ -38,6 +38,8 @@ func TestVoteBlankRecordsBlankVote(t *testing.T) {
 		t.Fatalf("expected a blank vote tracking, got %+v", tracking)
 	}
 
+	closeElection(t, db, election)
+
 	results, err := NewElectionService(db).GetElectionResults(election.UUID)
 	if err != nil {
 		t.Fatalf("get results: %v", err)
@@ -139,6 +141,8 @@ func TestResultsMixCandidateAndBlankVotes(t *testing.T) {
 	if err := votes.VoteBlank(election.UUID, blankVoter.UUID); err != nil {
 		t.Fatalf("blank vote: %v", err)
 	}
+
+	closeElection(t, db, election)
 
 	results, err := NewElectionService(db).GetElectionResults(election.UUID)
 	if err != nil {

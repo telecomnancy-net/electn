@@ -267,6 +267,8 @@ func TestElectionResultsIncludeManualCandidate(t *testing.T) {
 		t.Fatalf("vote: %v", err)
 	}
 
+	closeElection(t, db, election)
+
 	elections := NewElectionService(db)
 	results, err := elections.GetElectionResults(election.UUID)
 	if err != nil {

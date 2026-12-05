@@ -110,6 +110,16 @@ func createUser(t *testing.T, db *gorm.DB) *models.User {
 	return user
 }
 
+// closeElection simulates the normal lifecycle: the election has been opened
+// and is now closed, which is what makes its final results public.
+func closeElection(t *testing.T, db *gorm.DB, election *models.Election) {
+	t.Helper()
+	if err := db.Model(&models.Election{}).Where("uuid = ?", election.UUID).
+		Updates(map[string]interface{}{"is_open": false, "has_been_opened": true}).Error; err != nil {
+		t.Fatalf("close election: %v", err)
+	}
+}
+
 func createElection(t *testing.T, db *gorm.DB, owner *models.User, isOpen bool) *models.Election {
 	t.Helper()
 	election := &models.Election{

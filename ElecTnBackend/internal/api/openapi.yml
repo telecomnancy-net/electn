@@ -858,7 +858,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ElectionResults"
         "403":
-          description: Admin access required
+          description: Admin access required, or results are not available yet
           content:
             application/json:
               schema:
@@ -872,7 +872,7 @@ paths:
 
   /elections/{electionUuid}/live:
     get:
-      summary: Get live election results (if enabled)
+      summary: Get election results (live while enabled, final once closed)
       operationId: getElectionLive
       parameters:
         - name: electionUuid
@@ -889,7 +889,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ElectionResults"
         "403":
-          description: Live results are not enabled for this election
+          description: Results are not available yet (election still open and live results disabled)
           content:
             application/json:
               schema:

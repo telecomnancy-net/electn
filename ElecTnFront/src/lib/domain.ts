@@ -271,6 +271,13 @@ export function isCandidacyPhase(election: Election): boolean {
 	return electionPhase(election) === 'preparation';
 }
 
+// resultsAvailable mirrors the backend rule: live results are public while the
+// organiser enables them, otherwise final results wait for the election to be
+// closed. Admins get no bypass.
+export function resultsAvailable(election: Election): boolean {
+	return election.isLiveResults || electionPhase(election) === 'closed';
+}
+
 // scheduleSummary lists the pending automatic transitions, if any. Dates are
 // cleared by the backend once they fire.
 export function scheduleSummary(election: Election): string {

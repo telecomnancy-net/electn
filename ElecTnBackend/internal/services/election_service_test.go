@@ -57,6 +57,63 @@ func TestDeleteElectionRequiresAdminOrCreator(t *testing.T) {
 	}
 }
 
+func TestGetElectionResultsVisibility(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+	owner := createUser(t, db)
+
+	setLiveResults := func(t *testing.T, election *models.Election) {
+		t.Helper()
+		if err := db.Model(&models.Election{}).Where("uuid = ?", election.UUID).
+			Update("is_live_results", true).Error; err != nil {
+			t.Fatalf("enable live results: %v", err)
+		}
+	}
+
+	t.Run("preparation hides results", func(t *testing.T) {
+		election := createElection(t, db, owner, false)
+		if _, err := elections.GetElectionResults(election.UUID); !errors.Is(err, ErrResultsNotAvailable) {
+			t.Fatalf("expected ErrResultsNotAvailable, got %v", err)
+		}
+	})
+
+	t.Run("live results are public during preparation", func(t *testing.T) {
+		election := createElection(t, db, owner, false)
+		setLiveResults(t, election)
+		if _, err := elections.GetElectionResults(election.UUID); err != nil {
+			t.Fatalf("expected live results to be available, got %v", err)
+		}
+	})
+
+	t.Run("open election hides results", func(t *testing.T) {
+		election := createElection(t, db, owner, true)
+		if _, err := elections.GetElectionResults(election.UUID); !errors.Is(err, ErrResultsNotAvailable) {
+			t.Fatalf("expected ErrResultsNotAvailable, got %v", err)
+		}
+	})
+
+	t.Run("open election exposes live results", func(t *testing.T) {
+		election := createElection(t, db, owner, true)
+		setLiveResults(t, election)
+		if _, err := elections.GetElectionResults(election.UUID); err != nil {
+			t.Fatalf("expected live results to be available, got %v", err)
+		}
+	})
+
+	t.Run("closed election exposes final results", func(t *testing.T) {
+		election := createElection(t, db, owner, false)
+		if _, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, true); err != nil {
+			t.Fatalf("open election: %v", err)
+		}
+		if _, err := elections.ToggleElectionOpen(election.UUID, false, owner.UUID, true); err != nil {
+			t.Fatalf("close election: %v", err)
+		}
+		if _, err := elections.GetElectionResults(election.UUID); err != nil {
+			t.Fatalf("expected final results to be available once closed, got %v", err)
+		}
+	})
+}
+
 func TestDeleteElectionAllowsAdmin(t *testing.T) {
 	db := newTestDB(t)
 	elections := NewElectionService(db)
