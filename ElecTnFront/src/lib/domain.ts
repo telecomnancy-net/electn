@@ -1,4 +1,7 @@
 import type {
+	Ballot,
+	BallotElection,
+	BallotGroup,
 	Candidacy,
 	Election,
 	ElectionEligibility,
@@ -160,6 +163,44 @@ export function normalizeElectionGroup(raw: unknown): ElectionGroup {
 		updatedAt: text(data.updated_at),
 		elections: sortByRole(elections)
 	};
+}
+
+export function normalizeBallotElection(raw: unknown): BallotElection {
+	const data = (raw ?? {}) as Raw;
+	const candidacies = Array.isArray(data.candidacies)
+		? data.candidacies.map(normalizeCandidacy)
+		: [];
+	return {
+		election: normalizeElection(data.election),
+		candidacies,
+		hasVoted: bool(data.has_voted),
+		votedBlank: bool(data.voted_blank)
+	};
+}
+
+export function normalizeBallotGroup(raw: unknown): BallotGroup {
+	const data = (raw ?? {}) as Raw;
+	const elections = Array.isArray(data.elections)
+		? data.elections.map(normalizeBallotElection)
+		: [];
+	return {
+		uuid: text(data.uuid),
+		title: text(data.title),
+		description: text(data.description),
+		elections: sortBallotByRole(elections)
+	};
+}
+
+export function normalizeBallot(raw: unknown): Ballot {
+	const data = (raw ?? {}) as Raw;
+	const groups = Array.isArray(data.groups) ? data.groups.map(normalizeBallotGroup) : [];
+	return { groups };
+}
+
+export function sortBallotByRole(elections: BallotElection[]): BallotElection[] {
+	const position = (item: BallotElection) =>
+		item.election.role ? ROLE_ORDER.indexOf(item.election.role) : ROLE_ORDER.length;
+	return [...elections].sort((a, b) => position(a) - position(b));
 }
 
 export function standaloneElections(elections: Election[]): Election[] {

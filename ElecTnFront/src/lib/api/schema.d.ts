@@ -299,6 +299,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ballot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the open club elections the current user can vote in */
+        get: operations["getBallot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/election-groups": {
         parameters: {
             query?: never;
@@ -638,6 +655,22 @@ export interface components {
             readonly updated_at?: string;
             /** Format: uuid */
             readonly created_by_uuid?: string;
+        };
+        Ballot: {
+            groups?: components["schemas"]["BallotGroup"][];
+        };
+        BallotGroup: {
+            /** Format: uuid */
+            uuid?: string;
+            title?: string;
+            description?: string;
+            elections?: components["schemas"]["BallotElection"][];
+        };
+        BallotElection: {
+            election?: components["schemas"]["Election"];
+            candidacies?: components["schemas"]["Candidacy"][];
+            has_voted?: boolean;
+            voted_blank?: boolean;
         };
         ElectionGroup: {
             /** Format: uuid */
@@ -1828,6 +1861,35 @@ export interface operations {
             };
             /** @description Election not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getBallot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Club ballots with candidates and vote status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ballot"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

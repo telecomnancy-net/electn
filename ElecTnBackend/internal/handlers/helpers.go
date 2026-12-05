@@ -278,6 +278,44 @@ func electionGroupToAPI(group *models.ElectionGroup) api.ElectionGroup {
 	}
 }
 
+// ballotToAPI converts the grouped ballot returned by the service. Already
+// voted elections stay in the payload so the page can show them as done.
+func ballotToAPI(ballot *services.Ballot) api.Ballot {
+	groups := make([]api.BallotGroup, len(ballot.Groups))
+	for i, group := range ballot.Groups {
+		groupUUID := types.UUID(group.UUID)
+		title := group.Title
+		description := stringPtr(group.Description)
+
+		elections := make([]api.BallotElection, len(group.Elections))
+		for j, item := range group.Elections {
+			candidacies := make([]api.Candidacy, len(item.Candidacies))
+			for k, candidacy := range item.Candidacies {
+				candidacies[k] = candidacyWithUserToAPI(candidacy)
+			}
+
+			election := electionToAPI(item.Election)
+			hasVoted := item.HasVoted
+			votedBlank := item.VotedBlank
+			elections[j] = api.BallotElection{
+				Election:    &election,
+				Candidacies: &candidacies,
+				HasVoted:    &hasVoted,
+				VotedBlank:  &votedBlank,
+			}
+		}
+
+		groups[i] = api.BallotGroup{
+			Uuid:        &groupUUID,
+			Title:       &title,
+			Description: description,
+			Elections:   &elections,
+		}
+	}
+
+	return api.Ballot{Groups: &groups}
+}
+
 // electionResultsToAPI converts the service result rows to the generated API
 // type. Keeping the conversion here isolates the wire shape from the model.
 func electionResultsToAPI(results *models.ElectionResults) api.ElectionResults {

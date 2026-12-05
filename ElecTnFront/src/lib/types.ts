@@ -112,3 +112,21 @@ export interface ElectionGroup {
 	updatedAt: string;
 	elections: Election[];
 }
+
+export interface BallotElection {
+	election: Election;
+	candidacies: Candidacy[];
+	hasVoted: boolean;
+	votedBlank: boolean;
+}
+
+export interface BallotGroup {
+	uuid: string;
+	title: string;
+	description: string;
+	elections: BallotElection[];
+}
+
+export interface Ballot {
+	groups: BallotGroup[];
+}

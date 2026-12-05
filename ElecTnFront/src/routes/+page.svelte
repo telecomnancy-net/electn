@@ -33,7 +33,12 @@
 			{/if}
 		</p>
 	</div>
-	<a href="/elections" class="btn btn-outline btn-sm">Parcourir tout</a>
+	<div class="flex items-center gap-2">
+		{#if data.user}
+			<a href="/vote" class="btn btn-primary btn-sm">Voter</a>
+		{/if}
+		<a href="/elections" class="btn btn-outline btn-sm">Parcourir tout</a>
+	</div>
 </header>
 
 <div class="mt-6">

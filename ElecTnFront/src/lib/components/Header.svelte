@@ -16,10 +16,11 @@
 		localStorage.setItem('theme', dark ? 'dark' : 'light');
 	}
 
-	const links = [
+	const links = $derived([
 		{ href: '/', label: 'Accueil' },
-		{ href: '/elections', label: 'Élections' }
-	];
+		{ href: '/elections', label: 'Élections' },
+		...(user ? [{ href: '/vote', label: 'Voter' }] : [])
+	]);
 
 	function isActive(href: string): boolean {
 		return href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);

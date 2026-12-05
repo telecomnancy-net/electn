@@ -850,6 +850,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /ballot:
+    get:
+      summary: Get the open club elections the current user can vote in
+      operationId: getBallot
+      security:
+        - SessionAuth: []
+      responses:
+        "200":
+          description: Club ballots with candidates and vote status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ballot"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /election-groups:
     get:
       summary: List all election groups
@@ -1787,6 +1807,43 @@ components:
           type: string
           format: uuid
           readOnly: true
+
+    Ballot:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/BallotGroup"
+
+    BallotGroup:
+      type: object
+      properties:
+        uuid:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        elections:
+          type: array
+          items:
+            $ref: "#/components/schemas/BallotElection"
+
+    BallotElection:
+      type: object
+      properties:
+        election:
+          $ref: "#/components/schemas/Election"
+        candidacies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Candidacy"
+        has_voted:
+          type: boolean
+        voted_blank:
+          type: boolean
 
     ElectionGroup:
       type: object
