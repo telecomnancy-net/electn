@@ -91,9 +91,9 @@ paths:
                 $ref: "#/components/schemas/Error"
 
   /auth/logout:
-    get:
+    post:
       summary: Logout current user
-      operationId: getAuthLogout
+      operationId: postAuthLogout
       security:
         - SessionAuth: []
       responses:
@@ -101,6 +101,12 @@ paths:
           description: Logout successful
         "401":
           description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Failed to clear the session
           content:
             application/json:
               schema:

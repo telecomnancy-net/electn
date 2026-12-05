@@ -62,10 +62,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Logout current user */
-        get: operations["getAuthLogout"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Logout current user */
+        post: operations["postAuthLogout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -954,7 +954,7 @@ export interface operations {
             };
         };
     };
-    getAuthLogout: {
+    postAuthLogout: {
         parameters: {
             query?: never;
             header?: never;
@@ -972,6 +972,15 @@ export interface operations {
             };
             /** @description Not authenticated */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Failed to clear the session */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

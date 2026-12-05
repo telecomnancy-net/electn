@@ -215,11 +215,17 @@ func (s *ServerHandler) GetAuthCallback(c echo.Context, params api.GetAuthCallba
 	return c.Redirect(http.StatusFound, s.config.AppURL)
 }
 
-func (s *ServerHandler) GetAuthLogout(c echo.Context) error {
-	// Clear the session
-	_ = s.sessionStore.ClearSession(c) // Ignore errors in session clearing
+func (s *ServerHandler) PostAuthLogout(c echo.Context) error {
+	if err := s.sessionStore.ClearSession(c); err != nil {
+		log.Printf("failed to clear session: %v", err)
+		return api.PostAuthLogout500JSONResponse(api.Error{
+			Error:   stringPtr("session_clear_failed"),
+			Message: stringPtr("Failed to clear session"),
+		}).VisitPostAuthLogoutResponse(c.Response())
+	}
 
-	return api.GetAuthLogout200Response(api.GetAuthLogout200Response{}).VisitGetAuthLogoutResponse(c.Response())
+	return api.PostAuthLogout200Response(api.PostAuthLogout200Response{}).
+		VisitPostAuthLogoutResponse(c.Response())
 }
 
 func (s *ServerHandler) GetAuthMe(c echo.Context) error {
