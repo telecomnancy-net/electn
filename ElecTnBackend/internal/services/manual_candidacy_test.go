@@ -110,6 +110,24 @@ func TestAddManualCandidacyRejectsDuplicateName(t *testing.T) {
 	}
 }
 
+func TestManualCandidacyNameIsUniqueInDatabase(t *testing.T) {
+	db := newTestDB(t)
+	owner := createUser(t, db)
+	election := createManualElection(t, db, owner)
+
+	first := &models.Candidacy{ElectionUUID: election.UUID, Name: "Liste A"}
+	if err := db.Create(first).Error; err != nil {
+		t.Fatalf("create first candidacy: %v", err)
+	}
+
+	// Bypass the service to prove the invariant is enforced by the database,
+	// not only by the COUNT check that a concurrent transaction could race.
+	duplicate := &models.Candidacy{ElectionUUID: election.UUID, Name: "liste a"}
+	if err := db.Create(duplicate).Error; !errors.Is(err, gorm.ErrDuplicatedKey) {
+		t.Fatalf("expected the unique index to reject a duplicate name, got %v", err)
+	}
+}
+
 func TestAddManualCandidacyRejectsInvalidName(t *testing.T) {
 	db := newTestDB(t)
 	owner := createUser(t, db)

@@ -144,13 +144,16 @@ type Candidacy struct {
 	UUID uuid.UUID `gorm:"type:uuid;primaryKey" json:"uuid"`
 	// UserUUID is nil for a candidacy created manually by the organiser. The
 	// partial unique index still allows several NULL users in one election.
-	UserUUID     *uuid.UUID     `gorm:"type:uuid;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"user_uuid,omitempty"`
-	ElectionUUID uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"election_uuid"`
-	Name         string         `gorm:"type:varchar(255);not null;default:''" json:"name"`
-	Message      string         `gorm:"type:text" json:"message"`
-	CreatedAt    time.Time      `json:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at"`
-	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
+	UserUUID     *uuid.UUID `gorm:"type:uuid;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"user_uuid,omitempty"`
+	ElectionUUID uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:idx_candidacy_election_user,where:deleted_at IS NULL" json:"election_uuid"`
+	// Name is only set for manual candidacies, whose uniqueness per election is
+	// enforced by idx_candidacy_election_manual_name (a partial index on
+	// LOWER(name) that GORM cannot express in a struct tag).
+	Name      string         `gorm:"type:varchar(255);not null;default:''" json:"name"`
+	Message   string         `gorm:"type:text" json:"message"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
 
 	// Relations
 	User       *User          `gorm:"foreignKey:UserUUID" json:"-"`
