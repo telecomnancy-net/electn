@@ -389,6 +389,90 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /elections/{electionUuid}/candidacy:
+    patch:
+      summary: Update the current user's candidacy message
+      operationId: patchOwnElectionCandidacy
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCandidacyRequest"
+      responses:
+        "200":
+          description: Candidacy message updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Candidacy"
+        "400":
+          description: Invalid message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election or candidacy not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Candidacies can no longer be changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Withdraw the current user's candidacy
+      operationId: deleteOwnElectionCandidacy
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: electionUuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Candidacy withdrawn
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Election or candidacy not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Candidacies can no longer be changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /elections/{electionUuid}/candidacies/manual:
     post:
       summary: Add a manually created candidate (admin or election creator)
@@ -2073,6 +2157,16 @@ components:
           type: string
           maxLength: 500
           description: Optional message attached to the candidacy
+
+    UpdateCandidacyRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          maxLength: 500
+          description: Profession de foi shown to voters
 
     ElectionResults:
       type: object

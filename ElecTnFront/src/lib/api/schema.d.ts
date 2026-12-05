@@ -161,6 +161,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/elections/{electionUuid}/candidacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw the current user's candidacy */
+        delete: operations["deleteOwnElectionCandidacy"];
+        options?: never;
+        head?: never;
+        /** Update the current user's candidacy message */
+        patch: operations["patchOwnElectionCandidacy"];
+        trace?: never;
+    };
     "/elections/{electionUuid}/candidacies/manual": {
         parameters: {
             query?: never;
@@ -799,6 +817,10 @@ export interface components {
             /** @description Optional message attached to the candidacy */
             message?: string;
         };
+        UpdateCandidacyRequest: {
+            /** @description Profession de foi shown to voters */
+            message: string;
+        };
         ElectionResults: {
             /** Format: uuid */
             election_uuid?: string;
@@ -1306,6 +1328,115 @@ export interface operations {
             };
             /** @description Election not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteOwnElectionCandidacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Candidacy withdrawn */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election or candidacy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Candidacies can no longer be changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchOwnElectionCandidacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                electionUuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCandidacyRequest"];
+            };
+        };
+        responses: {
+            /** @description Candidacy message updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidacy"];
+                };
+            };
+            /** @description Invalid message */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Election or candidacy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Candidacies can no longer be changed */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

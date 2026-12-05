@@ -22,7 +22,11 @@
 				? 'Votre vote a bien été enregistré.'
 				: page.url.searchParams.has('candidacy')
 					? 'Votre candidature a bien été déposée.'
-					: ''
+					: page.url.searchParams.has('updated')
+						? 'Votre message a bien été mis à jour.'
+						: page.url.searchParams.has('withdrawn')
+							? 'Votre candidature a bien été retirée.'
+							: ''
 	);
 	const errorMessage = $derived(
 		form && 'message' in form && form.action ? (form.message as string) : ''
@@ -262,13 +266,47 @@
 					>
 						Se connecter
 					</a>
+				{:else if userCandidacy}
+					<p class="mb-4 text-sm text-emerald-700 dark:text-emerald-300">
+						Vous êtes candidat à cette élection.
+					</p>
+
+					<form method="POST" action="?/updateCandidacy" class="space-y-3">
+						<div>
+							<label for="candidacy-edit-message" class="mb-1.5 block text-sm font-medium">
+								Profession de foi
+							</label>
+							<textarea
+								id="candidacy-edit-message"
+								name="message"
+								rows="4"
+								maxlength="500"
+								placeholder="Présentez votre candidature aux votants."
+								class="field"
+								value={form && 'action' in form && form.action === 'updateCandidacy'
+									? candidacyMessage
+									: userCandidacy.message}
+							></textarea>
+							<p class="mt-1 text-xs text-muted">500 caractères maximum.</p>
+						</div>
+						<button type="submit" class="btn btn-primary w-full">Enregistrer le message</button>
+					</form>
+
+					<form
+						method="POST"
+						action="?/withdrawCandidacy"
+						class="mt-4 border-t border-line pt-4"
+						onsubmit={(event) => {
+							if (!confirm('Retirer définitivement votre candidature à cette élection ?')) {
+								event.preventDefault();
+							}
+						}}
+					>
+						<button type="submit" class="btn btn-danger w-full">Retirer ma candidature</button>
+					</form>
 				{:else if !canCandidacy}
 					<p class="text-sm text-muted">
 						Les candidatures sont réservées aux membres des groupes autorisés.
-					</p>
-				{:else if userCandidacy}
-					<p class="text-sm text-emerald-700 dark:text-emerald-300">
-						Vous êtes candidat à cette élection.
 					</p>
 				{:else}
 					<p class="mb-4 text-sm text-muted">Les candidatures sont ouvertes.</p>

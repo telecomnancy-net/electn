@@ -137,6 +137,108 @@ func TestWithdrawnCandidacyIsNotListed(t *testing.T) {
 	}
 }
 
+func TestUpdateUserCandidacyMessage(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "initial")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	updated, err := candidacies.UpdateUserCandidacyMessage(
+		election.UUID,
+		owner.UUID,
+		"  nouvelle profession de foi  ",
+	)
+	if err != nil {
+		t.Fatalf("update candidacy: %v", err)
+	}
+	if updated.Message != "nouvelle profession de foi" {
+		t.Fatalf("expected trimmed message, got %q", updated.Message)
+	}
+
+	reloaded, err := candidacies.GetCandidacyByUUID(candidacy.UUID)
+	if err != nil {
+		t.Fatalf("reload candidacy: %v", err)
+	}
+	if reloaded.Message != "nouvelle profession de foi" {
+		t.Fatalf("expected message to be persisted, got %q", reloaded.Message)
+	}
+}
+
+func TestUpdateUserCandidacyMessageRejectsAfterOpening(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+	elections := NewElectionService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "initial")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+	if _, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, true); err != nil {
+		t.Fatalf("open election: %v", err)
+	}
+
+	_, err = candidacies.UpdateUserCandidacyMessage(election.UUID, owner.UUID, "changed")
+	if !errors.Is(err, ErrCandidacyClosed) {
+		t.Fatalf("expected ErrCandidacyClosed, got %v", err)
+	}
+
+	reloaded, err := candidacies.GetCandidacyByUUID(candidacy.UUID)
+	if err != nil {
+		t.Fatalf("reload candidacy: %v", err)
+	}
+	if reloaded.Message != "initial" {
+		t.Fatalf("expected message to stay unchanged, got %q", reloaded.Message)
+	}
+}
+
+func TestUpdateUserCandidacyMessageRequiresOwnCandidacy(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	other := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	if _, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "initial"); err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	_, err := candidacies.UpdateUserCandidacyMessage(election.UUID, other.UUID, "changed")
+	if !errors.Is(err, ErrCandidacyNotFound) {
+		t.Fatalf("expected ErrCandidacyNotFound, got %v", err)
+	}
+}
+
+func TestWithdrawUserCandidacy(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	if err := candidacies.WithdrawUserCandidacy(election.UUID, owner.UUID); err != nil {
+		t.Fatalf("withdraw candidacy: %v", err)
+	}
+
+	if count := assertRawRowCount(t, db, &models.Candidacy{}, "uuid = ?", candidacy.UUID); count != 0 {
+		t.Fatalf("expected candidacy row to be deleted, got %d", count)
+	}
+}
+
 func TestWithdrawCandidacyRejectsOtherUser(t *testing.T) {
 	db := newTestDB(t)
 	candidacies := NewCandidacyService(db)

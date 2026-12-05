@@ -45,6 +45,13 @@ func newTestDB(t *testing.T) *gorm.DB {
 	if err := sqlDB.Ping(); err != nil {
 		t.Skipf("test database unavailable: %v", err)
 	}
+	// Each test opens its own pool. Close it when the test ends so the
+	// concurrency test cannot exhaust the server's connection limit.
+	t.Cleanup(func() {
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("close test database: %v", err)
+		}
+	})
 
 	var databaseName string
 	if err := db.Raw("SELECT current_database()").Scan(&databaseName).Error; err != nil {

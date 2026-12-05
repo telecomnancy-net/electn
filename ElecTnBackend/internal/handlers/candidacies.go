@@ -98,6 +98,71 @@ func (s *ServerHandler) PostElectionManualCandidacy(c echo.Context, electionUuid
 		VisitPostElectionManualCandidacyResponse(c.Response())
 }
 
+// PatchOwnElectionCandidacy updates the current user's profession de foi while
+// the election is still in its candidacy phase.
+func (s *ServerHandler) PatchOwnElectionCandidacy(c echo.Context, electionUuid types.UUID) error {
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
+
+	var req api.PatchOwnElectionCandidacyJSONRequestBody
+	if err := c.Bind(&req); err != nil {
+		return api.PatchOwnElectionCandidacy400JSONResponse(apiError("invalid_request", "Failed to parse request body")).
+			VisitPatchOwnElectionCandidacyResponse(c.Response())
+	}
+
+	message := strings.TrimSpace(req.Message)
+	if len([]rune(message)) > 500 {
+		return api.PatchOwnElectionCandidacy400JSONResponse(
+			apiError("invalid_request", "Le message ne doit pas dépasser 500 caractères"),
+		).VisitPatchOwnElectionCandidacyResponse(c.Response())
+	}
+
+	candidacy, err := s.candidacyService.UpdateUserCandidacyMessage(
+		uuid.UUID(electionUuid),
+		currentUserUUID,
+		message,
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrElectionNotFound), errors.Is(err, services.ErrCandidacyNotFound):
+			return api.PatchOwnElectionCandidacy404JSONResponse(apiError("not_found", "Election or candidacy not found")).
+				VisitPatchOwnElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrCandidacyClosed):
+			return api.PatchOwnElectionCandidacy409JSONResponse(apiError("election_open", "Les candidatures ne peuvent plus être modifiées une fois le scrutin ouvert")).
+				VisitPatchOwnElectionCandidacyResponse(c.Response())
+		}
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update candidacy"))
+	}
+
+	return api.PatchOwnElectionCandidacy200JSONResponse(candidacyModelToAPI(candidacy)).
+		VisitPatchOwnElectionCandidacyResponse(c.Response())
+}
+
+// DeleteOwnElectionCandidacy withdraws the current user's candidacy.
+func (s *ServerHandler) DeleteOwnElectionCandidacy(c echo.Context, electionUuid types.UUID) error {
+	currentUserUUID, _, err := s.GetUserFromSession(c)
+	if err != nil {
+		return unauthorized(c)
+	}
+
+	err = s.candidacyService.WithdrawUserCandidacy(uuid.UUID(electionUuid), currentUserUUID)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrElectionNotFound), errors.Is(err, services.ErrCandidacyNotFound):
+			return api.DeleteOwnElectionCandidacy404JSONResponse(apiError("not_found", "Election or candidacy not found")).
+				VisitDeleteOwnElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrWithdrawClosed):
+			return api.DeleteOwnElectionCandidacy409JSONResponse(apiError("election_open", "Les candidatures ne peuvent plus être modifiées une fois le scrutin ouvert")).
+				VisitDeleteOwnElectionCandidacyResponse(c.Response())
+		}
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to withdraw candidacy"))
+	}
+
+	return c.NoContent(http.StatusNoContent)
+}
+
 func (s *ServerHandler) DeleteElectionCandidacy(c echo.Context, electionUuid types.UUID, candidacyUuid types.UUID) error {
 	currentUserUUID, isAdmin, err := s.GetUserFromSession(c)
 	if err != nil {

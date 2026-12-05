@@ -455,6 +455,61 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 	})
 }
 
+// UpdateUserCandidacyMessage replaces the profession de foi of the current
+// user's candidacy. Like withdrawal, it is only possible while the election is
+// still in its candidacy phase.
+func (s *CandidacyService) UpdateUserCandidacyMessage(electionUUID, userUUID uuid.UUID, message string) (*models.Candidacy, error) {
+	message = strings.TrimSpace(message)
+
+	var updated *models.Candidacy
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		// Lock the election first so it cannot open between the phase check and
+		// the update.
+		var election models.Election
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrElectionNotFound
+			}
+			return fmt.Errorf("failed to get election: %w", err)
+		}
+		if election.IsOpen || election.HasBeenOpened {
+			return ErrCandidacyClosed
+		}
+
+		var candidacy models.Candidacy
+		if err := tx.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).
+			First(&candidacy).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrCandidacyNotFound
+			}
+			return fmt.Errorf("failed to get candidacy: %w", err)
+		}
+
+		if err := tx.Model(&candidacy).Update("message", message).Error; err != nil {
+			return fmt.Errorf("failed to update candidacy: %w", err)
+		}
+		updated = &candidacy
+
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	return updated, nil
+}
+
+// WithdrawUserCandidacy removes the current user's candidacy in an election.
+func (s *CandidacyService) WithdrawUserCandidacy(electionUUID, userUUID uuid.UUID) error {
+	candidacy, err := s.GetUserCandidacyInElection(electionUUID, userUUID)
+	if err != nil {
+		return err
+	}
+
+	return s.WithdrawCandidacy(candidacy.UUID, userUUID)
+}
+
 func (s *CandidacyService) GetUserCandidacyInElection(electionUUID, userUUID uuid.UUID) (*models.Candidacy, error) {
 	var candidacy models.Candidacy
 	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&candidacy).Error; err != nil {

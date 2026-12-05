@@ -125,5 +125,51 @@ export const actions: Actions = {
 		}
 
 		throw redirect(303, `${event.url.pathname}?candidacy=1`);
+	},
+
+	updateCandidacy: async (event) => {
+		await requireUser(event);
+		const form = await event.request.formData();
+		const message = String(form.get('message') ?? '').trim();
+
+		if ([...message].length > 500) {
+			return fail(400, {
+				action: 'updateCandidacy',
+				message: 'Le message ne doit pas dépasser 500 caractères.',
+				candidacyMessage: message
+			});
+		}
+
+		const result = await apiJson<unknown>(event, `/elections/${event.params.uuid}/candidacy`, {
+			method: 'PATCH',
+			body: { message }
+		});
+
+		if (!result.ok) {
+			return fail(result.status, {
+				action: 'updateCandidacy',
+				message: result.message || "Le message n'a pas pu être enregistré.",
+				candidacyMessage: message
+			});
+		}
+
+		throw redirect(303, `${event.url.pathname}?updated=1`);
+	},
+
+	withdrawCandidacy: async (event) => {
+		await requireUser(event);
+
+		const result = await apiJson<unknown>(event, `/elections/${event.params.uuid}/candidacy`, {
+			method: 'DELETE'
+		});
+
+		if (!result.ok) {
+			return fail(result.status, {
+				action: 'withdrawCandidacy',
+				message: result.message || "La candidature n'a pas pu être retirée."
+			});
+		}
+
+		throw redirect(303, `${event.url.pathname}?withdrawn=1`);
 	}
 };
