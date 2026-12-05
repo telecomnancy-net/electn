@@ -239,6 +239,51 @@ func TestWithdrawUserCandidacy(t *testing.T) {
 	}
 }
 
+func TestWithdrawUserCandidacyIsIdempotent(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	if _, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, ""); err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	if err := candidacies.WithdrawUserCandidacy(election.UUID, owner.UUID); err != nil {
+		t.Fatalf("first withdraw: %v", err)
+	}
+	// A double click or a concurrent tab must not turn a successful withdrawal
+	// into a 404: the desired end state is already reached.
+	if err := candidacies.WithdrawUserCandidacy(election.UUID, owner.UUID); err != nil {
+		t.Fatalf("second withdraw should be a no-op, got %v", err)
+	}
+}
+
+func TestGetCandidacyWithUserIncludesDisplayName(t *testing.T) {
+	db := newTestDB(t)
+	candidacies := NewCandidacyService(db)
+
+	owner := createUser(t, db)
+	election := createElection(t, db, owner, false)
+
+	candidacy, err := candidacies.SubmitCandidacy(election.UUID, owner.UUID, "hello")
+	if err != nil {
+		t.Fatalf("submit candidacy: %v", err)
+	}
+
+	loaded, err := candidacies.GetCandidacyWithUser(candidacy.UUID)
+	if err != nil {
+		t.Fatalf("get candidacy: %v", err)
+	}
+	if loaded.UserName != owner.Name {
+		t.Fatalf("expected user name %q, got %q", owner.Name, loaded.UserName)
+	}
+	if loaded.HasLogo {
+		t.Fatal("new candidacy should not have a logo")
+	}
+}
+
 func TestWithdrawCandidacyRejectsOtherUser(t *testing.T) {
 	db := newTestDB(t)
 	candidacies := NewCandidacyService(db)

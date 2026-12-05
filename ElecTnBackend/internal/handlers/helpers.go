@@ -184,35 +184,6 @@ func candidacyWithUserToAPI(candidacy *services.CandidacyWithUser) api.Candidacy
 	return response
 }
 
-// candidacyModelToAPI converts a freshly created candidacy. UserName is left
-// empty on purpose: the caller only needs the new identifier and stored fields.
-func candidacyModelToAPI(candidacy *models.Candidacy) api.Candidacy {
-	uuidVal := types.UUID(candidacy.UUID)
-	electionUUID := types.UUID(candidacy.ElectionUUID)
-	userName := ""
-	name := candidacy.Name
-	message := candidacy.Message
-	hasLogo := false
-	createdAt := candidacy.CreatedAt
-
-	response := api.Candidacy{
-		Uuid:         &uuidVal,
-		ElectionUuid: &electionUUID,
-		UserName:     &userName,
-		Name:         &name,
-		Message:      &message,
-		HasLogo:      &hasLogo,
-		CreatedAt:    &createdAt,
-	}
-
-	if candidacy.UserUUID != nil {
-		userUUID := types.UUID(*candidacy.UserUUID)
-		response.UserUuid = &userUUID
-	}
-
-	return response
-}
-
 func importReportToAPI(report *services.UserImportReport) api.UserImportReport {
 	totalRows := report.TotalRows
 	createdUsers := report.CreatedUsers

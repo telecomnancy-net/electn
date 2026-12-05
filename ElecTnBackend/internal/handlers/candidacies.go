@@ -85,16 +85,12 @@ func (s *ServerHandler) PostElectionManualCandidacy(c echo.Context, electionUuid
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create candidacy"))
 	}
 
-	response := candidacyModelToAPI(candidacy)
-	if logo != nil {
-		hasLogo := true
-		response.HasLogo = &hasLogo
-		if stored, err := s.candidacyService.GetCandidacyLogo(candidacy.UUID); err == nil {
-			response.LogoUpdatedAt = &stored.UpdatedAt
-		}
+	created, err := s.candidacyService.GetCandidacyWithUser(candidacy.UUID)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to load candidacy"))
 	}
 
-	return api.PostElectionManualCandidacy201JSONResponse(response).
+	return api.PostElectionManualCandidacy201JSONResponse(candidacyWithUserToAPI(created)).
 		VisitPostElectionManualCandidacyResponse(c.Response())
 }
 
@@ -136,7 +132,12 @@ func (s *ServerHandler) PatchOwnElectionCandidacy(c echo.Context, electionUuid t
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update candidacy"))
 	}
 
-	return api.PatchOwnElectionCandidacy200JSONResponse(candidacyModelToAPI(candidacy)).
+	updated, err := s.candidacyService.GetCandidacyWithUser(candidacy.UUID)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to load candidacy"))
+	}
+
+	return api.PatchOwnElectionCandidacy200JSONResponse(candidacyWithUserToAPI(updated)).
 		VisitPatchOwnElectionCandidacyResponse(c.Response())
 }
 

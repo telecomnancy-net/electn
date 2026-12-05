@@ -109,7 +109,12 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to submit candidacy"))
 	}
 
-	return api.PostElectionCandidacy201JSONResponse(candidacyModelToAPI(candidacy)).
+	created, err := s.candidacyService.GetCandidacyWithUser(candidacy.UUID)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to load candidacy"))
+	}
+
+	return api.PostElectionCandidacy201JSONResponse(candidacyWithUserToAPI(created)).
 		VisitPostElectionCandidacyResponse(c.Response())
 }
 

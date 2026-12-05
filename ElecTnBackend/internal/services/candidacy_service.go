@@ -368,25 +368,31 @@ type CandidacyWithUser struct {
 	LogoUpdatedAt *time.Time `json:"logo_updated_at"`
 }
 
+const candidacyWithUserSelect = `candidacies.uuid,
+	candidacies.user_uuid,
+	candidacies.election_uuid,
+	COALESCE(users.name, '') AS user_name,
+	candidacies.name,
+	candidacies.message,
+	candidacies.created_at,
+	candidacies.updated_at,
+	(candidacy_logos.candidacy_uuid IS NOT NULL) AS has_logo,
+	candidacy_logos.updated_at AS logo_updated_at`
+
+// candidacyWithUserQuery builds the joined candidacy view shared by the list,
+// ballot and single-candidacy endpoints. GORM's model scope keeps the
+// candidacies.deleted_at filter; the users LEFT JOIN keeps manually created
+// candidates, which have no user row.
+func candidacyWithUserQuery(db *gorm.DB) *gorm.DB {
+	return db.Model(&models.Candidacy{}).
+		Select(candidacyWithUserSelect).
+		Joins("LEFT JOIN users ON users.uuid = candidacies.user_uuid AND users.deleted_at IS NULL").
+		Joins("LEFT JOIN candidacy_logos ON candidacy_logos.candidacy_uuid = candidacies.uuid")
+}
+
 func (s *CandidacyService) GetCandidaciesWithUserByElection(electionUUID uuid.UUID) ([]*CandidacyWithUser, error) {
 	var results []*CandidacyWithUser
-
-	// Use GORM's model scope so it automatically adds candidacies.deleted_at
-	// IS NULL; a raw query silently reintroduced withdrawn candidacies.
-	// LEFT JOIN keeps manually created candidates, which have no user row.
-	err := s.db.Model(&models.Candidacy{}).
-		Select(`candidacies.uuid,
-			candidacies.user_uuid,
-			candidacies.election_uuid,
-			COALESCE(users.name, '') AS user_name,
-			candidacies.name,
-			candidacies.message,
-			candidacies.created_at,
-			candidacies.updated_at,
-			(candidacy_logos.candidacy_uuid IS NOT NULL) AS has_logo,
-			candidacy_logos.updated_at AS logo_updated_at`).
-		Joins("LEFT JOIN users ON users.uuid = candidacies.user_uuid AND users.deleted_at IS NULL").
-		Joins("LEFT JOIN candidacy_logos ON candidacy_logos.candidacy_uuid = candidacies.uuid").
+	err := candidacyWithUserQuery(s.db).
 		Where("candidacies.election_uuid = ?", electionUUID).
 		Order("COALESCE(users.name, candidacies.name) ASC").
 		Scan(&results).Error
@@ -394,6 +400,23 @@ func (s *CandidacyService) GetCandidaciesWithUserByElection(electionUUID uuid.UU
 		return nil, fmt.Errorf("failed to get candidacies with user info: %w", err)
 	}
 	return results, nil
+}
+
+// GetCandidacyWithUser returns a single candidacy with the same joined view,
+// so mutation responses carry the display name and logo metadata.
+func (s *CandidacyService) GetCandidacyWithUser(candidacyUUID uuid.UUID) (*CandidacyWithUser, error) {
+	var results []*CandidacyWithUser
+	err := candidacyWithUserQuery(s.db).
+		Where("candidacies.uuid = ?", candidacyUUID).
+		Limit(1).
+		Scan(&results).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to get candidacy with user info: %w", err)
+	}
+	if len(results) == 0 {
+		return nil, ErrCandidacyNotFound
+	}
+	return results[0], nil
 }
 
 func (s *CandidacyService) GetCandidacyByUUID(candidacyUUID uuid.UUID) (*models.Candidacy, error) {
@@ -421,38 +444,44 @@ func (s *CandidacyService) WithdrawCandidacy(candidacyUUID, userUUID uuid.UUID) 
 			return ErrCandidacyNotOwned
 		}
 
-		// Lock the election so it cannot be opened between the check and the
-		// deletion of the candidacy.
-		var election models.Election
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("uuid = ?", candidacy.ElectionUUID).First(&election).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return ErrElectionNotFound
-			}
-			return fmt.Errorf("failed to get election: %w", err)
-		}
-		if election.IsOpen || election.HasBeenOpened {
-			return ErrWithdrawClosed
-		}
-
-		if err := tx.Where("candidacy_uuid = ?", candidacyUUID).
-			Delete(&models.CandidacyLogo{}).Error; err != nil {
-			return fmt.Errorf("failed to delete candidacy logo: %w", err)
-		}
-
-		if err := tx.Where("candidacy_uuid = ?", candidacyUUID).
-			Delete(&models.VoteCount{}).Error; err != nil {
-			return fmt.Errorf("failed to delete vote counts: %w", err)
-		}
-
-		// Withdrawal is a real deletion: keeping a soft-deleted row would make
-		// the candidacy reappear in any query that forgets the deleted_at filter.
-		if err := tx.Unscoped().Delete(&candidacy).Error; err != nil {
-			return fmt.Errorf("failed to delete candidacy: %w", err)
-		}
-
-		return nil
+		return withdrawCandidacyTx(tx, &candidacy)
 	})
+}
+
+// withdrawCandidacyTx locks the election and removes the candidacy together with
+// its dependent rows. The caller must run it inside a transaction.
+func withdrawCandidacyTx(tx *gorm.DB, candidacy *models.Candidacy) error {
+	// Lock the election so it cannot be opened between the check and the
+	// deletion of the candidacy.
+	var election models.Election
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("uuid = ?", candidacy.ElectionUUID).First(&election).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrElectionNotFound
+		}
+		return fmt.Errorf("failed to get election: %w", err)
+	}
+	if election.IsOpen || election.HasBeenOpened {
+		return ErrWithdrawClosed
+	}
+
+	if err := tx.Where("candidacy_uuid = ?", candidacy.UUID).
+		Delete(&models.CandidacyLogo{}).Error; err != nil {
+		return fmt.Errorf("failed to delete candidacy logo: %w", err)
+	}
+
+	if err := tx.Where("candidacy_uuid = ?", candidacy.UUID).
+		Delete(&models.VoteCount{}).Error; err != nil {
+		return fmt.Errorf("failed to delete vote counts: %w", err)
+	}
+
+	// Withdrawal is a real deletion: keeping a soft-deleted row would make
+	// the candidacy reappear in any query that forgets the deleted_at filter.
+	if err := tx.Unscoped().Delete(candidacy).Error; err != nil {
+		return fmt.Errorf("failed to delete candidacy: %w", err)
+	}
+
+	return nil
 }
 
 // UpdateUserCandidacyMessage replaces the profession de foi of the current
@@ -501,22 +530,19 @@ func (s *CandidacyService) UpdateUserCandidacyMessage(electionUUID, userUUID uui
 }
 
 // WithdrawUserCandidacy removes the current user's candidacy in an election.
+// It is idempotent: a second request (double click, concurrent tab) finds no
+// candidacy and still succeeds, because the desired end state is reached.
 func (s *CandidacyService) WithdrawUserCandidacy(electionUUID, userUUID uuid.UUID) error {
-	candidacy, err := s.GetUserCandidacyInElection(electionUUID, userUUID)
-	if err != nil {
-		return err
-	}
-
-	return s.WithdrawCandidacy(candidacy.UUID, userUUID)
-}
-
-func (s *CandidacyService) GetUserCandidacyInElection(electionUUID, userUUID uuid.UUID) (*models.Candidacy, error) {
-	var candidacy models.Candidacy
-	if err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).First(&candidacy).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrCandidacyNotFound
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		var candidacy models.Candidacy
+		if err := tx.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).
+			First(&candidacy).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return fmt.Errorf("failed to get candidacy: %w", err)
 		}
-		return nil, fmt.Errorf("failed to get candidacy: %w", err)
-	}
-	return &candidacy, nil
+
+		return withdrawCandidacyTx(tx, &candidacy)
+	})
 }

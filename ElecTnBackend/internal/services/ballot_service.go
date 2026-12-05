@@ -179,19 +179,7 @@ func ballotEligible(election *models.Election, memberGroups map[uuid.UUID]struct
 // keeping the same joined view as the per-election endpoint.
 func (s *ElectionService) ballotCandidacies(electionUUIDs []uuid.UUID) (map[uuid.UUID][]*CandidacyWithUser, error) {
 	var rows []*CandidacyWithUser
-	err := s.db.Model(&models.Candidacy{}).
-		Select(`candidacies.uuid,
-			candidacies.user_uuid,
-			candidacies.election_uuid,
-			COALESCE(users.name, '') AS user_name,
-			candidacies.name,
-			candidacies.message,
-			candidacies.created_at,
-			candidacies.updated_at,
-			(candidacy_logos.candidacy_uuid IS NOT NULL) AS has_logo,
-			candidacy_logos.updated_at AS logo_updated_at`).
-		Joins("LEFT JOIN users ON users.uuid = candidacies.user_uuid AND users.deleted_at IS NULL").
-		Joins("LEFT JOIN candidacy_logos ON candidacy_logos.candidacy_uuid = candidacies.uuid").
+	err := candidacyWithUserQuery(s.db).
 		Where("candidacies.election_uuid IN ?", electionUUIDs).
 		Order("COALESCE(users.name, candidacies.name) ASC").
 		Scan(&rows).Error
