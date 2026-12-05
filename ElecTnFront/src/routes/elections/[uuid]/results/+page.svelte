@@ -12,6 +12,15 @@
 	let errorMessage = $state('');
 	let lastUpdated = $state<Date | null>(null);
 
+	// SvelteKit reuses this component when navigating between two elections.
+	// `$state` keeps the initial value, so resync whenever the loader provides a
+	// new payload; otherwise the previous election's results stay on screen.
+	$effect(() => {
+		results = data.results;
+		lastUpdated = null;
+		errorMessage = '';
+	});
+
 	$effect(() => {
 		if (!data.canPoll) return;
 
