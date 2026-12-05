@@ -1,6 +1,9 @@
 package services
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestParseMemberCSVWithHeader(t *testing.T) {
 	parsed, err := ParseMemberCSV([]byte("email,nom\nalice@example.com,Alice Martin\nbob@example.com,Bob\n"))
@@ -84,6 +87,17 @@ func TestParseMemberCSVRejectsEmptyAndOversizedFiles(t *testing.T) {
 	}
 	if _, err := ParseMemberCSV([]byte("nom\nAlice\n")); err == nil {
 		t.Fatal("expected an error when no email column can be found")
+	}
+}
+
+func TestParseMemberCSVReturnsValidationErrors(t *testing.T) {
+	_, err := ParseMemberCSV([]byte("   \n"))
+	var validation *ValidationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("expected *ValidationError, got %T: %v", err, err)
+	}
+	if validation.Message == "" {
+		t.Fatal("expected a user-facing message")
 	}
 }
 

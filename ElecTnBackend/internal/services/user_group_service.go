@@ -48,7 +48,7 @@ func NewUserGroupService(db *gorm.DB) *UserGroupService {
 func (s *UserGroupService) CreateGroup(name, description string, createdBy uuid.UUID) (*UserGroupWithCounts, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return nil, fmt.Errorf("group name is required")
+		return nil, NewValidationError("group name is required")
 	}
 
 	var count int64
@@ -109,7 +109,7 @@ func (s *UserGroupService) ImportGroup(groupUUID *uuid.UUID, name, description, 
 	} else {
 		name = strings.TrimSpace(name)
 		if name == "" {
-			return nil, nil, fmt.Errorf("group name is required")
+			return nil, nil, NewValidationError("group name is required")
 		}
 	}
 
@@ -189,7 +189,7 @@ func (s *UserGroupService) UpdateGroup(groupUUID uuid.UUID, name, description *s
 		if name != nil {
 			trimmed := strings.TrimSpace(*name)
 			if trimmed == "" {
-				return fmt.Errorf("group name is required")
+				return NewValidationError("group name is required")
 			}
 			if !strings.EqualFold(trimmed, group.Name) {
 				var count int64

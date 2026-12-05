@@ -1,6 +1,22 @@
 package services
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
+
+// ValidationError is a user-facing validation failure. Handlers map it to 400
+// and may safely expose its message; every other error is an internal failure
+// and must stay server-side.
+type ValidationError struct {
+	Message string
+}
+
+func (e *ValidationError) Error() string { return e.Message }
+
+func NewValidationError(format string, args ...any) error {
+	return &ValidationError{Message: fmt.Sprintf(format, args...)}
+}
 
 // Domain errors returned by the service layer. Handlers map them to HTTP
 // responses with errors.Is, so error handling never depends on message wording.

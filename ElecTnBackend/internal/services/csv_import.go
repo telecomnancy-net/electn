@@ -3,7 +3,6 @@ package services
 import (
 	"bytes"
 	"encoding/csv"
-	"fmt"
 	"net/mail"
 	"strings"
 	"unicode/utf8"
@@ -42,15 +41,15 @@ type ParsedMembers struct {
 // well as the usual French header names and files exported by Excel.
 func ParseMemberCSV(data []byte) (*ParsedMembers, error) {
 	if len(data) > maxCSVBytes {
-		return nil, fmt.Errorf("fichier trop volumineux (maximum %d Ko)", maxCSVBytes/1024)
+		return nil, NewValidationError("fichier trop volumineux (maximum %d Ko)", maxCSVBytes/1024)
 	}
 
 	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	if !utf8.Valid(data) {
-		return nil, fmt.Errorf("le fichier doit être encodé en UTF-8")
+		return nil, NewValidationError("le fichier doit être encodé en UTF-8")
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
-		return nil, fmt.Errorf("le fichier CSV est vide")
+		return nil, NewValidationError("le fichier CSV est vide")
 	}
 
 	delimiter := detectDelimiter(data)
@@ -62,10 +61,10 @@ func ParseMemberCSV(data []byte) (*ParsedMembers, error) {
 
 	records, err := reader.ReadAll()
 	if err != nil {
-		return nil, fmt.Errorf("CSV invalide: %w", err)
+		return nil, NewValidationError("CSV invalide: %v", err)
 	}
 	if len(records) == 0 {
-		return nil, fmt.Errorf("le fichier CSV est vide")
+		return nil, NewValidationError("le fichier CSV est vide")
 	}
 
 	emailIndex, nameIndex, firstIndex, lastIndex, hasHeader := mapHeader(records[0])
@@ -81,7 +80,7 @@ func ParseMemberCSV(data []byte) (*ParsedMembers, error) {
 			}
 		}
 		if !hasEmailInFirstRow {
-			return nil, fmt.Errorf("colonne email introuvable (en-têtes acceptés: email, mail, courriel)")
+			return nil, NewValidationError("colonne email introuvable (en-têtes acceptés: email, mail, courriel)")
 		}
 		emailIndex = 0
 		if len(records[0]) > 1 {
@@ -100,7 +99,7 @@ func ParseMemberCSV(data []byte) (*ParsedMembers, error) {
 
 		result.TotalRows++
 		if result.TotalRows > maxCSVRows {
-			return nil, fmt.Errorf("trop de lignes (maximum %d)", maxCSVRows)
+			return nil, NewValidationError("trop de lignes (maximum %d)", maxCSVRows)
 		}
 
 		email := strings.TrimSpace(fieldAt(record, emailIndex))

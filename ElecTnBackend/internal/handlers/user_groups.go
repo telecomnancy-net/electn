@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"errors"
+	"log"
 	"net/http"
-	"strings"
 
 	"elect-tn-backend/internal/api"
 	"elect-tn-backend/internal/services"
@@ -54,8 +54,9 @@ func (s *ServerHandler) PostUserGroups(c echo.Context) error {
 			return api.PostUserGroups409JSONResponse(apiError("name_exists", "A group with this name already exists")).
 				VisitPostUserGroupsResponse(c.Response())
 		}
-		if isValidationError(err) {
-			return api.PostUserGroups400JSONResponse(apiError("invalid_request", err.Error())).
+		var validation *services.ValidationError
+		if errors.As(err, &validation) {
+			return api.PostUserGroups400JSONResponse(apiError("invalid_request", validation.Message)).
 				VisitPostUserGroupsResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create user group"))
@@ -96,8 +97,9 @@ func (s *ServerHandler) PutUserGroup(c echo.Context, groupUuid types.UUID) error
 			return api.PutUserGroup409JSONResponse(apiError("name_exists", "A group with this name already exists")).
 				VisitPutUserGroupResponse(c.Response())
 		}
-		if isValidationError(err) {
-			return api.PutUserGroup400JSONResponse(apiError("invalid_request", err.Error())).
+		var validation *services.ValidationError
+		if errors.As(err, &validation) {
+			return api.PutUserGroup400JSONResponse(apiError("invalid_request", validation.Message)).
 				VisitPutUserGroupResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update user group"))
@@ -244,8 +246,13 @@ func (s *ServerHandler) PostUserGroupsImport(c echo.Context) error {
 			return api.PostUserGroupsImport409JSONResponse(apiError("name_exists", "A group with this name already exists")).
 				VisitPostUserGroupsImportResponse(c.Response())
 		}
-		return api.PostUserGroupsImport400JSONResponse(apiError("invalid_csv", err.Error())).
-			VisitPostUserGroupsImportResponse(c.Response())
+		var validation *services.ValidationError
+		if errors.As(err, &validation) {
+			return api.PostUserGroupsImport400JSONResponse(apiError("invalid_csv", validation.Message)).
+				VisitPostUserGroupsImportResponse(c.Response())
+		}
+		log.Printf("failed to import user group: %v", err)
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to import user group"))
 	}
 
 	response := api.PostUserGroupsImport200JSONResponse{
@@ -325,8 +332,13 @@ func (s *ServerHandler) PostUsersImport(c echo.Context) error {
 
 	report, err := s.userService.ImportUsersCSV(req.Csv)
 	if err != nil {
-		return api.PostUsersImport400JSONResponse(apiError("invalid_csv", err.Error())).
-			VisitPostUsersImportResponse(c.Response())
+		var validation *services.ValidationError
+		if errors.As(err, &validation) {
+			return api.PostUsersImport400JSONResponse(apiError("invalid_csv", validation.Message)).
+				VisitPostUsersImportResponse(c.Response())
+		}
+		log.Printf("failed to import users: %v", err)
+		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to import users"))
 	}
 
 	return api.PostUsersImport200JSONResponse(importReportToAPI(report)).
@@ -373,19 +385,4 @@ func importReportPtr(report *services.UserImportReport) *api.UserImportReport {
 	}
 	converted := importReportToAPI(report)
 	return &converted
-}
-
-// isValidationError keeps generic service validation messages (missing name,
-// invalid CSV) out of the 500 branch without introducing an error type for each.
-func isValidationError(err error) bool {
-	if err == nil {
-		return false
-	}
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "required") ||
-		strings.Contains(message, "invalid") ||
-		strings.Contains(message, "csv") ||
-		strings.Contains(message, "trop") ||
-		strings.Contains(message, "vide") ||
-		strings.Contains(message, "colonne")
 }
