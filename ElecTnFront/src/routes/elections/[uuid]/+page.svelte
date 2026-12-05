@@ -42,6 +42,26 @@
 			!data.election.manualCandidacies &&
 			(data.eligibility ? data.eligibility.canCandidacy : !candidacyRestricted)
 	);
+
+	// A ballot cannot be changed once cast, so ask for an explicit confirmation.
+	// The submitter tells a blank vote apart from a candidate vote, and the
+	// selected radio is read back so the dialog names the chosen candidate.
+	function confirmVote(event: SubmitEvent) {
+		const form = event.currentTarget as HTMLFormElement;
+		const submitter = event.submitter as HTMLButtonElement | null;
+		const isBlank = submitter?.name === 'blank_vote';
+		const selectedUuid = new FormData(form).get('candidacy_uuid');
+		const selected = data.candidacies.find((candidacy) => candidacy.uuid === selectedUuid);
+
+		const message =
+			isBlank || !selected
+				? 'Confirmer votre vote blanc ? Il est définitif et ne pourra pas être modifié.'
+				: `Confirmer votre vote pour « ${candidacyDisplayName(selected)} » ? Il est définitif et ne pourra pas être modifié.`;
+
+		if (!confirm(message)) {
+			event.preventDefault();
+		}
+	}
 </script>
 
 <svelte:head>
@@ -165,7 +185,7 @@
 						{data.votedBlank ? 'Vous avez voté blanc.' : 'Vous avez déjà voté.'}
 					</p>
 				{:else}
-					<form method="POST" action="?/vote" class="space-y-3">
+					<form method="POST" action="?/vote" class="space-y-3" onsubmit={confirmVote}>
 						{#if data.candidacies.length > 0}
 							<fieldset class="space-y-2">
 								<legend class="sr-only">Choisissez un candidat</legend>
