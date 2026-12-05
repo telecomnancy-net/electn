@@ -29,6 +29,17 @@ func NewConnection(cfg *config.Config) (*gorm.DB, error) {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
+	// Bound the pool: without this, database/sql opens connections without
+	// limit until PostgreSQL refuses new ones, which also locks out the
+	// scheduler and every other client sharing the instance.
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get underlying sql.DB: %w", err)
+	}
+	sqlDB.SetMaxOpenConns(cfg.DBMaxOpenConns)
+	sqlDB.SetMaxIdleConns(cfg.DBMaxIdleConns)
+	sqlDB.SetConnMaxLifetime(cfg.DBConnMaxLifetime)
+
 	if err := Migrate(db); err != nil {
 		return nil, err
 	}

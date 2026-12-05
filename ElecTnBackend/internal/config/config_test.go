@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadDefaultsPostLoginRedirectToFrontend(t *testing.T) {
@@ -60,6 +61,60 @@ func TestLoadRejectsInvalidStateExpiry(t *testing.T) {
 
 	if _, err := Load(); err == nil {
 		t.Fatal("expected an error for an invalid OAUTH_STATE_EXPIRY")
+	}
+}
+
+func TestLoadDefaultsDatabasePoolBounds(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	if cfg.DBMaxOpenConns != defaultDBMaxOpenConns || cfg.DBMaxIdleConns != defaultDBMaxIdleConns {
+		t.Fatalf("unexpected default pool bounds: open=%d idle=%d", cfg.DBMaxOpenConns, cfg.DBMaxIdleConns)
+	}
+	if cfg.DBConnMaxLifetime != defaultDBConnMaxLifetimeSecs*time.Second {
+		t.Fatalf("unexpected default connection lifetime: %s", cfg.DBConnMaxLifetime)
+	}
+}
+
+func TestLoadHonoursDatabasePoolBounds(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+	t.Setenv("DB_MAX_OPEN_CONNS", "10")
+	t.Setenv("DB_MAX_IDLE_CONNS", "2")
+	t.Setenv("DB_CONN_MAX_LIFETIME_SECONDS", "60")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	if cfg.DBMaxOpenConns != 10 || cfg.DBMaxIdleConns != 2 {
+		t.Fatalf("unexpected pool bounds: open=%d idle=%d", cfg.DBMaxOpenConns, cfg.DBMaxIdleConns)
+	}
+	if cfg.DBConnMaxLifetime != time.Minute {
+		t.Fatalf("unexpected connection lifetime: %s", cfg.DBConnMaxLifetime)
+	}
+}
+
+func TestLoadRejectsIdleConnsAboveOpenConns(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+	t.Setenv("DB_MAX_OPEN_CONNS", "5")
+	t.Setenv("DB_MAX_IDLE_CONNS", "6")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error when idle connections exceed open connections")
+	}
+}
+
+func TestLoadRejectsInvalidDatabasePoolBounds(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+	t.Setenv("DB_MAX_OPEN_CONNS", "0")
+
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for a non-positive DB_MAX_OPEN_CONNS")
 	}
 }
 

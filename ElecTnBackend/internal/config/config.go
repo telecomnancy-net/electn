@@ -20,6 +20,15 @@ const defaultFrontendURL = "http://localhost:5173/"
 // side yet: a stolen cookie is valid at most for this duration.
 const defaultSessionMaxAge = 86400 // 24 hours
 
+// Connection pool defaults. database/sql defaults to an unlimited number of
+// open connections, which lets a traffic spike exhaust the server's
+// max_connections and take down every other client of the same instance.
+const (
+	defaultDBMaxOpenConns        = 25
+	defaultDBMaxIdleConns        = 5
+	defaultDBConnMaxLifetimeSecs = 1800 // 30 minutes
+)
+
 // Config holds all application configuration
 type Config struct {
 	Mode             string
@@ -32,6 +41,11 @@ type Config struct {
 	OAuthConfig      *oauth2.Config
 	OAuthStateExpiry time.Duration
 	TrustProxy       bool
+
+	// Database pool bounds.
+	DBMaxOpenConns    int
+	DBMaxIdleConns    int
+	DBConnMaxLifetime time.Duration
 
 	// These flags distinguish an explicit environment value from a safe default,
 	// so production validation can require an operator decision.
@@ -167,17 +181,50 @@ func Load() (*Config, error) {
 		trustProxy = parsed
 	}
 
+	dbMaxOpenConns := defaultDBMaxOpenConns
+	if raw := os.Getenv("DB_MAX_OPEN_CONNS"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value <= 0 {
+			return nil, fmt.Errorf("DB_MAX_OPEN_CONNS must be a positive number, got %q", raw)
+		}
+		dbMaxOpenConns = value
+	}
+
+	dbMaxIdleConns := defaultDBMaxIdleConns
+	if raw := os.Getenv("DB_MAX_IDLE_CONNS"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 0 {
+			return nil, fmt.Errorf("DB_MAX_IDLE_CONNS must be a positive number or zero, got %q", raw)
+		}
+		dbMaxIdleConns = value
+	}
+	if dbMaxIdleConns > dbMaxOpenConns {
+		return nil, fmt.Errorf("DB_MAX_IDLE_CONNS (%d) cannot exceed DB_MAX_OPEN_CONNS (%d)", dbMaxIdleConns, dbMaxOpenConns)
+	}
+
+	dbConnMaxLifetimeSeconds := defaultDBConnMaxLifetimeSecs
+	if raw := os.Getenv("DB_CONN_MAX_LIFETIME_SECONDS"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value <= 0 {
+			return nil, fmt.Errorf("DB_CONN_MAX_LIFETIME_SECONDS must be a positive number, got %q", raw)
+		}
+		dbConnMaxLifetimeSeconds = value
+	}
+
 	config := &Config{
-		Mode:             mode,
-		Port:             port,
-		AppURL:           appURL,
-		DatabaseURL:      databaseURL,
-		SessionSecret:    sessionSecret,
-		SessionMaxAge:    sessionMaxAge,
-		AllowedOrigins:   allowedOrigins,
-		OAuthConfig:      oauthConfig,
-		OAuthStateExpiry: stateExpiry,
-		TrustProxy:       trustProxy,
+		Mode:              mode,
+		Port:              port,
+		AppURL:            appURL,
+		DatabaseURL:       databaseURL,
+		SessionSecret:     sessionSecret,
+		SessionMaxAge:     sessionMaxAge,
+		AllowedOrigins:    allowedOrigins,
+		OAuthConfig:       oauthConfig,
+		OAuthStateExpiry:  stateExpiry,
+		TrustProxy:        trustProxy,
+		DBMaxOpenConns:    dbMaxOpenConns,
+		DBMaxIdleConns:    dbMaxIdleConns,
+		DBConnMaxLifetime: time.Duration(dbConnMaxLifetimeSeconds) * time.Second,
 	}
 
 	// Store the “was it explicitly configured?” information for Validate.
