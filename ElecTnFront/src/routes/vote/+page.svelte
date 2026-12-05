@@ -15,34 +15,50 @@
 	let dirty = $state(false);
 	const showReview = $derived(review !== null && !dirty);
 
+	// Single source of truth for the radios: one value per election. A poll
+	// missing from the map is an abstention.
 	let selected = $state<Record<string, string>>({});
-	let seeded = $state(false);
 
-	// After a review the radios are checked from the recap, but the local
-	// selection map is empty. Seed it once so the counter stays accurate when
-	// the user edits a choice.
-	function seedFromReview() {
-		if (seeded || !review) return;
+	// A new recap replaces the local selection, so editing starts from the
+	// reviewed choices and the recap shows again after a re-submission.
+	$effect(() => {
+		if (!review) return;
+
 		const next: Record<string, string> = {};
 		for (const line of review.lines) {
 			next[line.electionUuid] = line.blank ? 'blank' : line.candidacyUuid;
 		}
 		selected = next;
-		seeded = true;
+		dirty = false;
+	});
+
+	function electionUuidOf(input: HTMLInputElement): string {
+		return input.name.replace(/^vote_/, '');
 	}
 
 	function onChoice(event: Event) {
-		seedFromReview();
 		const input = event.currentTarget as HTMLInputElement;
-		const electionUuid = input.name.replace(/^vote_/, '');
-		if (input.checked) {
-			selected = { ...selected, [electionUuid]: input.value };
-		}
+		if (!input.checked) return;
+
+		selected = { ...selected, [electionUuidOf(input)]: input.value };
+		dirty = true;
+	}
+
+	// A radio cannot be unchecked natively. Clicking the selected choice again
+	// clears it, which is how a poll is left blank (abstention).
+	function onChoiceClick(event: MouseEvent) {
+		const input = event.currentTarget as HTMLInputElement;
+		const electionUuid = electionUuidOf(input);
+		if (selected[electionUuid] !== input.value) return;
+
+		input.checked = false;
+		const next = { ...selected };
+		delete next[electionUuid];
+		selected = next;
 		dirty = true;
 	}
 
 	function editReview() {
-		seedFromReview();
 		dirty = true;
 	}
 
@@ -52,14 +68,8 @@
 	const selectedCount = $derived(Object.keys(selected).length);
 	const choiceCount = $derived(showReview && review ? review.lines.length : selectedCount);
 
-	function isReviewed(electionUuid: string, value: string): boolean {
-		return (
-			review?.lines.some(
-				(line) =>
-					line.electionUuid === electionUuid &&
-					(line.blank ? 'blank' : line.candidacyUuid) === value
-			) ?? false
-		);
+	function isChecked(electionUuid: string, value: string): boolean {
+		return selected[electionUuid] === value;
 	}
 
 	function plural(count: number, singular: string, pluralForm: string): string {
@@ -75,8 +85,8 @@
 	<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Voter</h1>
 	<p class="mt-2 max-w-3xl text-sm text-muted">
 		Les scrutins de clubs ouverts. Cochez vos choix, puis vérifiez le récapitulatif avant de
-		confirmer. Vous pouvez ne voter que pour certains rôles : les scrutins laissés vides sont des
-		abstentions.
+		confirmer. Cliquez à nouveau sur un choix déjà coché pour le décocher : un scrutin laissé ainsi
+		vide est une abstention.
 	</p>
 </header>
 
@@ -219,7 +229,8 @@
 													type="radio"
 													name={`vote_${item.election.uuid}`}
 													value={candidacy.uuid}
-													checked={isReviewed(item.election.uuid, candidacy.uuid)}
+													checked={isChecked(item.election.uuid, candidacy.uuid)}
+													onclick={onChoiceClick}
 													onchange={onChoice}
 													class="mt-0.5 h-4 w-4 accent-accent-600"
 												/>
@@ -248,7 +259,8 @@
 												type="radio"
 												name={`vote_${item.election.uuid}`}
 												value="blank"
-												checked={isReviewed(item.election.uuid, 'blank')}
+												checked={isChecked(item.election.uuid, 'blank')}
+												onclick={onChoiceClick}
 												onchange={onChoice}
 												class="h-4 w-4 accent-accent-600"
 											/>
