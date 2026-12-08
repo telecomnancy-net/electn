@@ -52,4 +52,10 @@ var (
 	ErrCandidacyLogoNotFound     = errors.New("candidacy logo not found")
 	ErrCandidacyLogoTooLarge     = errors.New("candidacy logo is too large")
 	ErrCandidacyLogoInvalid      = errors.New("candidacy logo format is not supported")
+
+	ErrElectionNotAnnounceable  = errors.New("election is neither open for votes nor for candidacies")
+	ErrNoAnnouncementRecipients = errors.New("no user is eligible for the selected elections")
+	ErrCampaignNotFound         = errors.New("email campaign not found")
+	ErrCampaignInProgress       = errors.New("an email campaign is already queued or sending")
+	ErrNothingToRetry           = errors.New("this campaign has no failed recipient to retry")
 )

@@ -212,6 +212,73 @@ type BlankVoteCount struct {
 	Election Election `gorm:"foreignKey:ElectionUUID" json:"-"`
 }
 
+// Email campaign states. A campaign is queued when the admin submits it,
+// sending while the worker walks its recipients, then completed (possibly with
+// some failures) or failed when nothing could be sent at all.
+const (
+	EmailCampaignStatusQueued    = "queued"
+	EmailCampaignStatusSending   = "sending"
+	EmailCampaignStatusCompleted = "completed"
+	EmailCampaignStatusFailed    = "failed"
+)
+
+const (
+	EmailRecipientStatusPending = "pending"
+	EmailRecipientStatusSent    = "sent"
+	EmailRecipientStatusFailed  = "failed"
+)
+
+// EmailCampaign is one announcement request. The rendered bodies live on the
+// recipients so the worker can resume after a restart and the exact message a
+// user received stays auditable.
+type EmailCampaign struct {
+	UUID            uuid.UUID  `gorm:"type:uuid;primaryKey" json:"uuid"`
+	Subject         string     `gorm:"type:text;not null" json:"subject"`
+	Intro           string     `gorm:"type:text;not null;default:''" json:"intro"`
+	CreatedByUUID   uuid.UUID  `gorm:"type:uuid;not null" json:"created_by_uuid"`
+	Status          string     `gorm:"type:varchar(16);not null;default:'queued'" json:"status"`
+	TotalRecipients int        `gorm:"not null;default:0" json:"total_recipients"`
+	SentCount       int        `gorm:"not null;default:0" json:"sent_count"`
+	FailedCount     int        `gorm:"not null;default:0" json:"failed_count"`
+	LastError       string     `gorm:"type:text;not null;default:''" json:"last_error"`
+	CreatedAt       time.Time  `json:"created_at"`
+	StartedAt       *time.Time `json:"started_at,omitempty"`
+	FinishedAt      *time.Time `json:"finished_at,omitempty"`
+
+	// Relations
+	Creator    User                     `gorm:"foreignKey:CreatedByUUID" json:"-"`
+	Elections  []EmailCampaignElection  `gorm:"foreignKey:CampaignUUID" json:"-"`
+	Recipients []EmailCampaignRecipient `gorm:"foreignKey:CampaignUUID" json:"-"`
+}
+
+// EmailCampaignElection records which elections the admin selected.
+type EmailCampaignElection struct {
+	CampaignUUID uuid.UUID `gorm:"type:uuid;primaryKey" json:"campaign_uuid"`
+	ElectionUUID uuid.UUID `gorm:"type:uuid;primaryKey" json:"election_uuid"`
+
+	// Relations
+	Campaign EmailCampaign `gorm:"foreignKey:CampaignUUID" json:"-"`
+	Election Election      `gorm:"foreignKey:ElectionUUID" json:"-"`
+}
+
+// EmailCampaignRecipient is one user's personalised message. Email is copied so
+// changing the account later cannot redirect an already queued campaign.
+type EmailCampaignRecipient struct {
+	UUID         uuid.UUID  `gorm:"type:uuid;primaryKey" json:"uuid"`
+	CampaignUUID uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:idx_email_campaign_recipient" json:"campaign_uuid"`
+	UserUUID     uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex:idx_email_campaign_recipient" json:"user_uuid"`
+	Email        string     `gorm:"type:text;not null" json:"email"`
+	Status       string     `gorm:"type:varchar(16);not null;default:'pending'" json:"status"`
+	HTMLBody     string     `gorm:"type:text;not null;default:''" json:"-"`
+	TextBody     string     `gorm:"type:text;not null;default:''" json:"-"`
+	LastError    string     `gorm:"type:text;not null;default:''" json:"last_error"`
+	SentAt       *time.Time `json:"sent_at,omitempty"`
+
+	// Relations
+	Campaign EmailCampaign `gorm:"foreignKey:CampaignUUID" json:"-"`
+	User     User          `gorm:"foreignKey:UserUUID" json:"-"`
+}
+
 // BeforeSave normalises emails so lookups and the unique index are not
 // sensitive to the casing entered by an administrator or returned by Google.
 func (u *User) BeforeSave(tx *gorm.DB) error {
@@ -291,6 +358,22 @@ func (vc *VoteCount) BeforeCreate(tx *gorm.DB) error {
 	return nil
 }
 
+// BeforeCreate hook to generate UUID for EmailCampaign
+func (c *EmailCampaign) BeforeCreate(tx *gorm.DB) error {
+	if c.UUID == uuid.Nil {
+		c.UUID = uuid.New()
+	}
+	return nil
+}
+
+// BeforeCreate hook to generate UUID for EmailCampaignRecipient
+func (r *EmailCampaignRecipient) BeforeCreate(tx *gorm.DB) error {
+	if r.UUID == uuid.Nil {
+		r.UUID = uuid.New()
+	}
+	return nil
+}
+
 // TableName method for custom table names if needed
 func (User) TableName() string {
 	return "users"
@@ -334,4 +417,16 @@ func (VoteCount) TableName() string {
 
 func (BlankVoteCount) TableName() string {
 	return "blank_vote_counts"
+}
+
+func (EmailCampaign) TableName() string {
+	return "email_campaigns"
+}
+
+func (EmailCampaignElection) TableName() string {
+	return "email_campaign_elections"
+}
+
+func (EmailCampaignRecipient) TableName() string {
+	return "email_campaign_recipients"
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/mail"
 	"net/url"
 	"os"
 	"strconv"
@@ -42,6 +43,16 @@ type Config struct {
 	OAuthStateExpiry time.Duration
 	TrustProxy       bool
 
+	// Mail delivery. An empty SMTPHost selects the development log mailer; the
+	// production validation requires a real SMTP server instead.
+	SMTPHost       string
+	SMTPPort       int
+	SMTPUsername   string
+	SMTPPassword   string
+	SMTPFrom       string
+	SMTPEncryption string
+	MailLocation   *time.Location
+
 	// Database pool bounds.
 	DBMaxOpenConns    int
 	DBMaxIdleConns    int
@@ -51,6 +62,7 @@ type Config struct {
 	// so production validation can require an operator decision.
 	redirectURLConfigured    bool
 	allowedOriginsConfigured bool
+	smtpFromConfigured       bool
 }
 
 // LoadConfig loads configuration from environment variables
@@ -211,6 +223,54 @@ func Load() (*Config, error) {
 		dbConnMaxLifetimeSeconds = value
 	}
 
+	// Mail delivery. SMTP_HOST empty means the development log mailer, which
+	// lets the admin UI be exercised without a real server. Production refuses
+	// that fallback.
+	smtpHost := strings.TrimSpace(os.Getenv("SMTP_HOST"))
+	smtpPort := 587
+	if raw := os.Getenv("SMTP_PORT"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value <= 0 || value > 65535 {
+			return nil, fmt.Errorf("SMTP_PORT must be a valid port number, got %q", raw)
+		}
+		smtpPort = value
+	}
+
+	smtpFrom := strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	smtpFromConfigured := smtpFrom != ""
+	if smtpFrom == "" {
+		smtpFrom = "ElectTN <no-reply@localhost>"
+	}
+
+	smtpEncryption := strings.ToLower(strings.TrimSpace(os.Getenv("SMTP_ENCRYPTION")))
+	if smtpEncryption == "" {
+		if smtpPort == 465 {
+			smtpEncryption = "tls"
+		} else {
+			smtpEncryption = "starttls"
+		}
+	}
+	switch smtpEncryption {
+	case "starttls", "tls", "none":
+	default:
+		return nil, fmt.Errorf("SMTP_ENCRYPTION must be starttls, tls or none, got %q", smtpEncryption)
+	}
+
+	smtpUsername := os.Getenv("SMTP_USERNAME")
+	smtpPassword := os.Getenv("SMTP_PASSWORD")
+	if (smtpUsername == "") != (smtpPassword == "") {
+		return nil, fmt.Errorf("SMTP_USERNAME and SMTP_PASSWORD must be set together")
+	}
+
+	mailTimezone := os.Getenv("MAIL_TIMEZONE")
+	if mailTimezone == "" {
+		mailTimezone = "Africa/Tunis"
+	}
+	mailLocation, err := time.LoadLocation(mailTimezone)
+	if err != nil {
+		return nil, fmt.Errorf("MAIL_TIMEZONE must be a valid IANA time zone, got %q", mailTimezone)
+	}
+
 	config := &Config{
 		Mode:              mode,
 		Port:              port,
@@ -222,6 +282,13 @@ func Load() (*Config, error) {
 		OAuthConfig:       oauthConfig,
 		OAuthStateExpiry:  stateExpiry,
 		TrustProxy:        trustProxy,
+		SMTPHost:          smtpHost,
+		SMTPPort:          smtpPort,
+		SMTPUsername:      smtpUsername,
+		SMTPPassword:      smtpPassword,
+		SMTPFrom:          smtpFrom,
+		SMTPEncryption:    smtpEncryption,
+		MailLocation:      mailLocation,
 		DBMaxOpenConns:    dbMaxOpenConns,
 		DBMaxIdleConns:    dbMaxIdleConns,
 		DBConnMaxLifetime: time.Duration(dbConnMaxLifetimeSeconds) * time.Second,
@@ -230,6 +297,7 @@ func Load() (*Config, error) {
 	// Store the “was it explicitly configured?” information for Validate.
 	config.redirectURLConfigured = redirectURLConfigured
 	config.allowedOriginsConfigured = allowedOriginsConfigured
+	config.smtpFromConfigured = smtpFromConfigured
 
 	// Validate configuration
 	if err := config.Validate(); err != nil {
@@ -275,6 +343,25 @@ func (c *Config) Validate() error {
 		if err := requireHTTPSURL("APP_URL", c.AppURL, ""); err != nil {
 			return err
 		}
+		if c.SMTPHost == "" {
+			return fmt.Errorf("SMTP_HOST is required in production mode")
+		}
+		if !c.smtpFromConfigured {
+			return fmt.Errorf("SMTP_FROM is required in production mode")
+		}
+		if c.SMTPEncryption == "none" {
+			return fmt.Errorf("SMTP_ENCRYPTION cannot be none in production mode")
+		}
+	}
+
+	if c.SMTPFrom != "" {
+		address, err := mail.ParseAddress(c.SMTPFrom)
+		if err != nil || !strings.Contains(address.Address, "@") {
+			return fmt.Errorf("SMTP_FROM must be a valid email address, got %q", c.SMTPFrom)
+		}
+	}
+	if (c.SMTPUsername == "") != (c.SMTPPassword == "") {
+		return fmt.Errorf("SMTP_USERNAME and SMTP_PASSWORD must be set together")
 	}
 
 	return nil
