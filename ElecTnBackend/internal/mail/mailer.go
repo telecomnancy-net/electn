@@ -184,6 +184,18 @@ func (m *SMTPMailer) ensureClient() error {
 		_ = conn.Close()
 		return fmt.Errorf("smtp client: %w", err)
 	}
+
+	heloHost := "localhost"
+	if addr, err := mail.ParseAddress(m.cfg.From); err == nil {
+		if _, domain, ok := strings.Cut(addr.Address, "@"); ok && domain != "" {
+			heloHost = domain
+		}
+	}
+	if err := client.Hello(heloHost); err != nil {
+		_ = client.Close()
+		return fmt.Errorf("smtp hello: %w", err)
+	}
+
 	if m.cfg.Encryption == "starttls" {
 		if err := client.StartTLS(tlsConfig); err != nil {
 			_ = client.Close()
