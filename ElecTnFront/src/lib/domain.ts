@@ -1,4 +1,8 @@
 import type {
+	AnnouncementCampaign,
+	AnnouncementCampaignStatus,
+	AnnouncementFailure,
+	AnnouncementPreview,
 	Ballot,
 	BallotElection,
 	BallotGroup,
@@ -127,6 +131,68 @@ export function normalizeEligibility(raw: unknown): ElectionEligibility {
 		canVote: bool(data.can_vote),
 		canCandidacy: bool(data.can_candidacy)
 	};
+}
+
+function normalizeCampaignStatus(value: unknown): AnnouncementCampaignStatus {
+	switch (value) {
+		case 'queued':
+		case 'sending':
+		case 'completed':
+		case 'failed':
+			return value;
+		default:
+			return 'failed';
+	}
+}
+
+export function normalizeAnnouncementCampaign(raw: unknown): AnnouncementCampaign {
+	const data = (raw ?? {}) as Raw;
+	return {
+		uuid: text(data.uuid),
+		subject: text(data.subject),
+		intro: text(data.intro),
+		status: normalizeCampaignStatus(data.status),
+		totalRecipients: num(data.total_recipients),
+		sentCount: num(data.sent_count),
+		failedCount: num(data.failed_count),
+		lastError: text(data.last_error),
+		createdByUuid: text(data.created_by_uuid),
+		createdAt: text(data.created_at),
+		startedAt: text(data.started_at),
+		finishedAt: text(data.finished_at)
+	};
+}
+
+export function normalizeAnnouncementFailure(raw: unknown): AnnouncementFailure {
+	const data = (raw ?? {}) as Raw;
+	return {
+		email: text(data.email),
+		error: text(data.error)
+	};
+}
+
+export function normalizeAnnouncementPreview(raw: unknown): AnnouncementPreview {
+	const data = (raw ?? {}) as Raw;
+	return {
+		recipientCount: num(data.recipient_count),
+		skippedUserCount: num(data.skipped_user_count),
+		subject: text(data.subject),
+		html: text(data.html),
+		text: text(data.text)
+	};
+}
+
+export function announcementStatusLabel(status: AnnouncementCampaignStatus): string {
+	switch (status) {
+		case 'queued':
+			return 'En attente';
+		case 'sending':
+			return 'Envoi en cours';
+		case 'completed':
+			return 'Terminée';
+		default:
+			return 'Échec';
+	}
 }
 
 const ROLE_LABELS: Record<ElectionRole, string> = {

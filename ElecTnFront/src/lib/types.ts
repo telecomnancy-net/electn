@@ -130,3 +130,33 @@ export interface BallotGroup {
 export interface Ballot {
 	groups: BallotGroup[];
 }
+
+export type AnnouncementCampaignStatus = 'queued' | 'sending' | 'completed' | 'failed';
+
+export interface AnnouncementCampaign {
+	uuid: string;
+	subject: string;
+	intro: string;
+	status: AnnouncementCampaignStatus;
+	totalRecipients: number;
+	sentCount: number;
+	failedCount: number;
+	lastError: string;
+	createdByUuid: string;
+	createdAt: string;
+	startedAt: string;
+	finishedAt: string;
+}
+
+export interface AnnouncementFailure {
+	email: string;
+	error: string;
+}
+
+export interface AnnouncementPreview {
+	recipientCount: number;
+	skippedUserCount: number;
+	subject: string;
+	html: string;
+	text: string;
+}

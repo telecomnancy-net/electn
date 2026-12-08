@@ -6,7 +6,8 @@
 	const tabs = [
 		{ href: '/admin/elections', label: 'Élections' },
 		{ href: '/admin/groups', label: 'Groupes' },
-		{ href: '/admin/users', label: 'Comptes' }
+		{ href: '/admin/users', label: 'Comptes' },
+		{ href: '/admin/communication', label: 'Communication' }
 	];
 
 	function isActive(href: string): boolean {
