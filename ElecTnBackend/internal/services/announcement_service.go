@@ -18,6 +18,13 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+// A rendered message is a few kilobytes; both creation and delivery must work
+// in bounded batches so a large audience cannot exhaust the process memory.
+const (
+	recipientRenderBatchSize = 100
+	recipientSendBatchSize   = 200
+)
+
 // AnnouncementService computes who should receive an announcement and runs the
 // queued campaigns in the background.
 type AnnouncementService struct {
@@ -388,10 +395,22 @@ func (s *AnnouncementService) CreateAnnouncement(req AnnouncementRequest, adminU
 			}
 		}
 
-		recipients := make([]models.EmailCampaignRecipient, 0, len(roster.recipients))
+		// Render and insert in batches: the roster only holds per-user election
+		// references, while the rendered bodies are the memory-heavy part.
+		batch := make([]models.EmailCampaignRecipient, 0, recipientRenderBatchSize)
+		flush := func() error {
+			if len(batch) == 0 {
+				return nil
+			}
+			if err := tx.Create(&batch).Error; err != nil {
+				return fmt.Errorf("failed to create campaign recipients: %w", err)
+			}
+			batch = batch[:0]
+			return nil
+		}
 		for _, recipient := range roster.recipients {
 			htmlBody, textBody := renderAnnouncementSections(recipient.user.Name, validated.Intro, recipient.candidacies, recipient.votes, s.appURL)
-			recipients = append(recipients, models.EmailCampaignRecipient{
+			batch = append(batch, models.EmailCampaignRecipient{
 				CampaignUUID: campaign.UUID,
 				UserUUID:     recipient.user.UUID,
 				Email:        recipient.user.Email,
@@ -399,11 +418,13 @@ func (s *AnnouncementService) CreateAnnouncement(req AnnouncementRequest, adminU
 				HTMLBody:     htmlBody,
 				TextBody:     textBody,
 			})
+			if len(batch) == recipientRenderBatchSize {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
 		}
-		if err := tx.CreateInBatches(recipients, 100).Error; err != nil {
-			return fmt.Errorf("failed to create campaign recipients: %w", err)
-		}
-		return nil
+		return flush()
 	})
 	if err != nil {
 		return nil, err
@@ -468,7 +489,18 @@ func (s *AnnouncementService) RetryCampaign(campaignUUID uuid.UUID) (*models.Ema
 		if campaign.Status == models.EmailCampaignStatusQueued || campaign.Status == models.EmailCampaignStatusSending {
 			return ErrCampaignInProgress
 		}
-		if campaign.FailedCount == 0 {
+
+		// A campaign can end as failed with pending recipients when a database
+		// error interrupted the worker: those must be retryable too.
+		var retryable int64
+		if err := tx.Model(&models.EmailCampaignRecipient{}).
+			Where("campaign_uuid = ? AND status IN ?", campaignUUID, []string{
+				models.EmailRecipientStatusFailed,
+				models.EmailRecipientStatusPending,
+			}).Count(&retryable).Error; err != nil {
+			return fmt.Errorf("failed to count retryable recipients: %w", err)
+		}
+		if retryable == 0 {
 			return ErrNothingToRetry
 		}
 
@@ -610,52 +642,110 @@ func (s *AnnouncementService) claimQueued() (*models.EmailCampaign, bool) {
 }
 
 func (s *AnnouncementService) runCampaign(ctx context.Context, campaign *models.EmailCampaign) {
-	var recipients []models.EmailCampaignRecipient
-	if err := s.db.Where("campaign_uuid = ? AND status = ?", campaign.UUID, models.EmailRecipientStatusPending).
-		Order("email ASC").Find(&recipients).Error; err != nil {
-		s.finishCampaign(campaign, fmt.Errorf("failed to load campaign recipients: %w", err))
-		return
-	}
-
-	sent := campaign.SentCount
-	failed := 0
-	var lastError string
-	for i := range recipients {
+	// Recipients are streamed by email address so a large audience is never
+	// loaded in memory with its rendered HTML and text bodies. The status index
+	// on (campaign_uuid, status) keeps every batch cheap.
+	cursor := ""
+	for {
 		if ctx.Err() != nil {
 			// Leave the campaign "sending" and the remaining recipients "pending"
 			// so a restart can resume it.
 			return
 		}
-		recipient := &recipients[i]
-		err := s.mailer.Send(ctx, maillib.Message{
-			To:      recipient.Email,
-			Subject: campaign.Subject,
-			Text:    recipient.TextBody,
-			HTML:    recipient.HTMLBody,
-		})
+
+		recipients, err := s.pendingRecipients(campaign.UUID, cursor)
 		if err != nil {
-			failed++
-			lastError = truncateRunes(err.Error(), 500)
-			_ = s.db.Model(recipient).Updates(map[string]interface{}{
-				"status":     models.EmailRecipientStatusFailed,
-				"last_error": lastError,
-				"sent_at":    nil,
-			}).Error
-			continue
+			s.finishCampaign(campaign, err)
+			return
+		}
+		if len(recipients) == 0 {
+			break
 		}
 
-		sent++
-		now := time.Now()
-		_ = s.db.Model(recipient).Updates(map[string]interface{}{
-			"status":     models.EmailRecipientStatusSent,
-			"last_error": "",
-			"sent_at":    now,
-		}).Error
-		_ = s.db.Model(&models.EmailCampaign{}).Where("uuid = ?", campaign.UUID).
-			Update("sent_count", sent).Error
+		for i := range recipients {
+			recipient := &recipients[i]
+			cursor = recipient.Email
+			if ctx.Err() != nil {
+				return
+			}
+
+			err := s.mailer.Send(ctx, maillib.Message{
+				To:      recipient.Email,
+				Subject: campaign.Subject,
+				Text:    recipient.TextBody,
+				HTML:    recipient.HTMLBody,
+			})
+			if err != nil {
+				if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+					// The payload was never transmitted: keep the recipient
+					// pending so the next process sends it exactly once.
+					return
+				}
+				if dbErr := s.markRecipientFailed(recipient, err); dbErr != nil {
+					s.finishCampaign(campaign, dbErr)
+					return
+				}
+				continue
+			}
+
+			if dbErr := s.markRecipientSent(recipient, campaign.UUID); dbErr != nil {
+				// The email is gone, so stopping is safer than continuing and
+				// risking a resend of this recipient after a restart.
+				s.finishCampaign(campaign, dbErr)
+				return
+			}
+		}
 	}
 
 	s.finishCampaign(campaign, nil)
+}
+
+// pendingRecipients loads at most one delivery batch, ordered by email so the
+// caller can page with a stable cursor instead of OFFSET.
+func (s *AnnouncementService) pendingRecipients(campaignUUID uuid.UUID, afterEmail string) ([]models.EmailCampaignRecipient, error) {
+	query := s.db.Where("campaign_uuid = ? AND status = ?", campaignUUID, models.EmailRecipientStatusPending)
+	if afterEmail != "" {
+		query = query.Where("email > ?", afterEmail)
+	}
+	var recipients []models.EmailCampaignRecipient
+	if err := query.Order("email ASC").Limit(recipientSendBatchSize).Find(&recipients).Error; err != nil {
+		return nil, fmt.Errorf("failed to load campaign recipients: %w", err)
+	}
+	return recipients, nil
+}
+
+// markRecipientFailed records a delivery error. A failure here is a database
+// problem, not a mail problem, so the caller aborts the campaign.
+func (s *AnnouncementService) markRecipientFailed(recipient *models.EmailCampaignRecipient, sendErr error) error {
+	if err := s.db.Model(recipient).Updates(map[string]interface{}{
+		"status":     models.EmailRecipientStatusFailed,
+		"last_error": truncateRunes(sendErr.Error(), 500),
+		"sent_at":    nil,
+	}).Error; err != nil {
+		return fmt.Errorf("failed to mark recipient %s as failed: %w", recipient.Email, err)
+	}
+	return nil
+}
+
+// markRecipientSent records a successful delivery and increments the campaign
+// counter in one short transaction. Doing it atomically means a restart cannot
+// see a sent recipient while the counter still says pending.
+func (s *AnnouncementService) markRecipientSent(recipient *models.EmailCampaignRecipient, campaignUUID uuid.UUID) error {
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(recipient).Updates(map[string]interface{}{
+			"status":     models.EmailRecipientStatusSent,
+			"last_error": "",
+			"sent_at":    time.Now(),
+		}).Error; err != nil {
+			return fmt.Errorf("failed to mark recipient %s as sent: %w", recipient.Email, err)
+		}
+		if err := tx.Model(&models.EmailCampaign{}).Where("uuid = ?", campaignUUID).
+			Update("sent_count", gorm.Expr("sent_count + 1")).Error; err != nil {
+			return fmt.Errorf("failed to update campaign sent count: %w", err)
+		}
+		return nil
+	})
+	return err
 }
 
 func (s *AnnouncementService) finishCampaign(campaign *models.EmailCampaign, cause error) {

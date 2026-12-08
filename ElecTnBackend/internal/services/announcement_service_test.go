@@ -286,3 +286,126 @@ func TestAnnouncementRetryOnlyResendsFailures(t *testing.T) {
 		t.Fatalf("unexpected retried result: sent=%d failed=%d", finished.SentCount, finished.FailedCount)
 	}
 }
+
+func TestAnnouncementSendStreamsLargeAudience(t *testing.T) {
+	db := newTestDB(t)
+	admin := createUser(t, db)
+	election := createElectionWithAudience(t, db, admin, "Vote", true, nil, nil)
+
+	// More recipients than one delivery batch: the campaign must page through
+	// them instead of loading the whole audience with its rendered bodies.
+	others := make([]models.User, 0, recipientSendBatchSize+10)
+	for i := 0; i < recipientSendBatchSize+10; i++ {
+		others = append(others, models.User{Email: uuid.NewString() + "@example.com", Name: "Test User"})
+	}
+	if err := db.Create(&others).Error; err != nil {
+		t.Fatalf("create users: %v", err)
+	}
+	expected := len(others) + 1
+
+	mailer := &fakeMailer{}
+	svc := NewAnnouncementService(db, mailer, "https://app.example.com", time.UTC)
+	campaign, err := svc.CreateAnnouncement(AnnouncementRequest{
+		Subject:       "Vote ouvert",
+		ElectionUUIDs: []uuid.UUID{election.UUID},
+	}, admin.UUID)
+	if err != nil {
+		t.Fatalf("create announcement: %v", err)
+	}
+	claimed, ok := svc.claimQueued()
+	if !ok {
+		t.Fatal("expected a queued campaign")
+	}
+	svc.runCampaign(context.Background(), claimed)
+
+	mailer.mu.Lock()
+	sent := len(mailer.messages)
+	mailer.mu.Unlock()
+	if sent != expected {
+		t.Fatalf("expected %d sent messages, got %d", expected, sent)
+	}
+
+	var finished models.EmailCampaign
+	if err := db.Where("uuid = ?", campaign.UUID).First(&finished).Error; err != nil {
+		t.Fatalf("reload campaign: %v", err)
+	}
+	if finished.Status != models.EmailCampaignStatusCompleted ||
+		finished.SentCount != expected || finished.FailedCount != 0 {
+		t.Fatalf("unexpected finished campaign: %+v", finished)
+	}
+}
+
+func TestAnnouncementCancelledSendKeepsRecipientsPending(t *testing.T) {
+	db := newTestDB(t)
+	admin := createUser(t, db)
+	member := createUser(t, db)
+	election := createElectionWithAudience(t, db, admin, "Vote", true, nil, nil)
+
+	// A shutdown interrupts Send before the payload is transmitted: the
+	// recipient must stay pending instead of being recorded as a failure.
+	mailer := &fakeMailer{failures: map[string]error{member.Email: context.Canceled}}
+	svc := NewAnnouncementService(db, mailer, "https://app.example.com", time.UTC)
+	campaign, err := svc.CreateAnnouncement(AnnouncementRequest{
+		Subject:       "Vote ouvert",
+		ElectionUUIDs: []uuid.UUID{election.UUID},
+	}, admin.UUID)
+	if err != nil {
+		t.Fatalf("create announcement: %v", err)
+	}
+	claimed, ok := svc.claimQueued()
+	if !ok {
+		t.Fatal("expected a queued campaign")
+	}
+	svc.runCampaign(context.Background(), claimed)
+
+	var current models.EmailCampaign
+	if err := db.Where("uuid = ?", campaign.UUID).First(&current).Error; err != nil {
+		t.Fatalf("reload campaign: %v", err)
+	}
+	if current.Status != models.EmailCampaignStatusSending || current.FailedCount != 0 {
+		t.Fatalf("expected the campaign to stay resumable, got %+v", current)
+	}
+	var pending int64
+	if err := db.Model(&models.EmailCampaignRecipient{}).
+		Where("campaign_uuid = ? AND status = ?", campaign.UUID, models.EmailRecipientStatusPending).
+		Count(&pending).Error; err != nil {
+		t.Fatalf("count pending recipients: %v", err)
+	}
+	if pending == 0 {
+		t.Fatal("expected the cancelled recipient to stay pending")
+	}
+}
+
+func TestAnnouncementRetryAcceptsCampaignWithPendingRecipients(t *testing.T) {
+	db := newTestDB(t)
+	admin := createUser(t, db)
+	election := createElectionWithAudience(t, db, admin, "Vote", true, nil, nil)
+
+	svc := NewAnnouncementService(db, &fakeMailer{}, "https://app.example.com", time.UTC)
+	campaign, err := svc.CreateAnnouncement(AnnouncementRequest{
+		Subject:       "Vote ouvert",
+		ElectionUUIDs: []uuid.UUID{election.UUID},
+	}, admin.UUID)
+	if err != nil {
+		t.Fatalf("create announcement: %v", err)
+	}
+
+	// A database error can stop the worker after the campaign was claimed:
+	// no recipient is marked failed, but the campaign ends as failed with
+	// pending recipients left behind.
+	if err := db.Model(&models.EmailCampaign{}).Where("uuid = ?", campaign.UUID).
+		Updates(map[string]interface{}{
+			"status":       models.EmailCampaignStatusFailed,
+			"failed_count": 0,
+		}).Error; err != nil {
+		t.Fatalf("mark campaign failed: %v", err)
+	}
+
+	retried, err := svc.RetryCampaign(campaign.UUID)
+	if err != nil {
+		t.Fatalf("retry campaign with pending recipients: %v", err)
+	}
+	if retried.Status != models.EmailCampaignStatusQueued {
+		t.Fatalf("expected a queued campaign, got %s", retried.Status)
+	}
+}
