@@ -128,6 +128,12 @@ against a database whose name does not contain `test` to avoid wiping dev data.
 | `ALLOWED_ORIGINS` | Production | `http://localhost:*` | Comma-separated list of allowed CORS origins |
 | `APP_URL` | Production | `http://localhost:5173/` | Frontend URL the browser is redirected to after login |
 | `PORT` | No | `8080` | Server port |
+| `SMTP_HOST` | Production | - | SMTP server. Empty in development logs emails instead of sending them. |
+| `SMTP_PORT` | No | `587` | SMTP port |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | No | - | SMTP credentials, set together |
+| `SMTP_FROM` | Production | `ElectTN <no-reply@localhost>` | Sender address (`Name <address>`) |
+| `SMTP_ENCRYPTION` | No | `starttls` | `starttls`, `tls` (port 465) or `none` (development only) |
+| `MAIL_TIMEZONE` | No | `Africa/Tunis` | IANA time zone used in announcement emails |
 
 After a successful OAuth login the backend only establishes the session and
 redirects to `APP_URL`. Point it at the frontend (for example

@@ -39,6 +39,15 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?GOOGLE_CLIENT_SECRET is required}
       GOOGLE_REDIRECT_URL: ${PUBLIC_URL:?PUBLIC_URL is required (e.g. https://vote.example.tn)}/auth/callback
+      # Optional email announcements. Empty SMTP_HOST keeps the development log
+      # mailer; set these values in .env for real delivery.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_ENCRYPTION: ${SMTP_ENCRYPTION:-starttls}
+      MAIL_TIMEZONE: ${MAIL_TIMEZONE:-Africa/Tunis}
       # Safe here because the backend port is not published: the only path in
       # is the frontend BFF.
       TRUST_PROXY: "true"

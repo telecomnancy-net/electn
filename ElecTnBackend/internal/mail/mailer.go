@@ -92,6 +92,15 @@ func (m *SMTPMailer) Send(ctx context.Context, msg Message) error {
 	if err := m.ensureClient(); err != nil {
 		return err
 	}
+	// Reuse the connection, but bound every individual message: a provider that
+	// stops responding mid-campaign must surface as a recipient failure instead
+	// of hanging the worker.
+	if m.conn != nil {
+		if err := m.conn.SetDeadline(time.Now().Add(m.cfg.Timeout)); err != nil {
+			m.reset()
+			return fmt.Errorf("smtp deadline: %w", err)
+		}
+	}
 
 	from, err := mail.ParseAddress(m.cfg.From)
 	if err != nil {

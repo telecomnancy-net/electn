@@ -25,7 +25,7 @@
 			: null
 	);
 
-	const defaultSubject = 'Les élections ElectTN sont ouvertes';
+	const defaultSubject = 'Élections ElectTN : vos prochaines actions';
 	const subject = $derived(form && 'subject' in form ? String(form.subject ?? '') : defaultSubject);
 	const intro = $derived(form && 'intro' in form ? String(form.intro ?? '') : '');
 	const selected = $derived(

@@ -470,6 +470,16 @@ func (s *AnnouncementService) RetryCampaign(campaignUUID uuid.UUID) (*models.Ema
 			return ErrNothingToRetry
 		}
 
+		var active int64
+		if err := tx.Model(&models.EmailCampaign{}).
+			Where("status IN ?", []string{models.EmailCampaignStatusQueued, models.EmailCampaignStatusSending}).
+			Count(&active).Error; err != nil {
+			return fmt.Errorf("failed to check active campaign: %w", err)
+		}
+		if active > 0 {
+			return ErrCampaignInProgress
+		}
+
 		if err := tx.Model(&models.EmailCampaignRecipient{}).
 			Where("campaign_uuid = ? AND status = ?", campaignUUID, models.EmailRecipientStatusFailed).
 			Updates(map[string]interface{}{
@@ -488,6 +498,9 @@ func (s *AnnouncementService) RetryCampaign(campaignUUID uuid.UUID) (*models.Ema
 			"started_at":   nil,
 		}
 		if err := tx.Model(&campaign).Updates(updates).Error; err != nil {
+			if errors.Is(err, gorm.ErrDuplicatedKey) {
+				return ErrCampaignInProgress
+			}
 			return fmt.Errorf("failed to reset campaign: %w", err)
 		}
 		return tx.Where("uuid = ?", campaignUUID).First(&campaign).Error

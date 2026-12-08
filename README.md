@@ -35,6 +35,22 @@ pnpm dev
 Le frontend lit `API_INTERNAL_URL` (défaut `http://localhost:8080`). Voir
 `ElecTnFront/.env.example` et `ElecTnBackend/.env.example`.
 
+## Annonces par email
+
+Un administrateur peut, depuis `Administration → Communication`, sélectionner
+des élections puis envoyer un email à tous les comptes. Chaque destinataire ne
+reçoit que les élections où il peut réellement candidater ou voter ; les
+utilisateurs sans élection éligible ne reçoivent rien. L'envoi est asynchrone et
+son avancement (envoyés, échecs, relance des échecs) reste visible dans la page.
+
+En développement, laisser `SMTP_HOST` vide : les emails sont écrits dans les
+logs du backend, ce qui permet de tester toute l'interface sans serveur SMTP.
+Pour un envoi réel, renseigner `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` et, si
+nécessaire, `SMTP_USERNAME`/`SMTP_PASSWORD`. `SMTP_ENCRYPTION` vaut `starttls`
+par défaut (`tls` pour le port 465), et `MAIL_TIMEZONE` règle le fuseau des dates
+affichées dans les emails (`Africa/Tunis` par défaut). En mode production, le
+backend refuse de démarrer sans serveur SMTP et connexion chiffrée.
+
 ## Contrat API
 
 `ElecTnBackend/internal/api/openapi.yml` est l'unique source de vérité :
