@@ -19,6 +19,7 @@ type ServerHandler struct {
 	userGroupService     *services.UserGroupService
 	voteService          *services.VoteService
 	candidacyService     *services.CandidacyService
+	announcementService  *services.AnnouncementService
 	config               *config.Config
 	sessionStore         *auth.SessionStore
 	db                   *gorm.DB
@@ -32,6 +33,7 @@ func NewServer(
 	userGroupService *services.UserGroupService,
 	voteService *services.VoteService,
 	candidacyService *services.CandidacyService,
+	announcementService *services.AnnouncementService,
 	cfg *config.Config,
 	db *gorm.DB,
 ) *ServerHandler {
@@ -44,6 +46,7 @@ func NewServer(
 		userGroupService:     userGroupService,
 		voteService:          voteService,
 		candidacyService:     candidacyService,
+		announcementService:  announcementService,
 		config:               cfg,
 		sessionStore:         sessionStore,
 		db:                   db,

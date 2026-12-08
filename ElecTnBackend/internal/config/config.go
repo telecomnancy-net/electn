@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // embed IANA zones so Alpine images can resolve MAIL_TIMEZONE
 
 	"golang.org/x/oauth2"
 )

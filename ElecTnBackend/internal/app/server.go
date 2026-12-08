@@ -26,10 +26,11 @@ import (
 
 // Server represents the main application server
 type Server struct {
-	config          *config.Config
-	echo            *echo.Echo
-	handlers        *handlers.ServerHandler
-	electionService *services.ElectionService
+	config              *config.Config
+	echo                *echo.Echo
+	handlers            *handlers.ServerHandler
+	electionService     *services.ElectionService
+	announcementService *services.AnnouncementService
 }
 
 // NewServer creates a new server instance.
@@ -43,6 +44,7 @@ func NewServer(
 	userGroupService *services.UserGroupService,
 	voteService *services.VoteService,
 	candidacyService *services.CandidacyService,
+	announcementService *services.AnnouncementService,
 	cfg *config.Config,
 	db *gorm.DB,
 ) (*Server, error) {
@@ -56,6 +58,7 @@ func NewServer(
 		userGroupService,
 		voteService,
 		candidacyService,
+		announcementService,
 		cfg,
 		db,
 	)
@@ -144,10 +147,11 @@ func NewServer(
 	e.Use(authValidationMiddleware...)
 
 	return &Server{
-		config:          cfg,
-		echo:            e,
-		handlers:        serverHandler,
-		electionService: electionService,
+		config:              cfg,
+		echo:                e,
+		handlers:            serverHandler,
+		electionService:     electionService,
+		announcementService: announcementService,
 	}, nil
 }
 
@@ -164,6 +168,7 @@ func (s *Server) Start() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	s.announcementService.Start(ctx)
 	go s.runElectionScheduler(ctx)
 
 	addr := s.config.GetServerAddress()

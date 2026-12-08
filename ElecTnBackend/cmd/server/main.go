@@ -8,6 +8,7 @@ import (
 	"elect-tn-backend/internal/app"
 	"elect-tn-backend/internal/config"
 	"elect-tn-backend/internal/database"
+	maillib "elect-tn-backend/internal/mail"
 	"elect-tn-backend/internal/services"
 
 	"github.com/joho/godotenv"
@@ -43,6 +44,15 @@ func main() {
 	userGroupService := services.NewUserGroupService(db)
 	voteService := services.NewVoteService(db)
 	candidacyService := services.NewCandidacyService(db)
+	mailer := maillib.New(maillib.Config{
+		Host:       cfg.SMTPHost,
+		Port:       cfg.SMTPPort,
+		Username:   cfg.SMTPUsername,
+		Password:   cfg.SMTPPassword,
+		From:       cfg.SMTPFrom,
+		Encryption: cfg.SMTPEncryption,
+	})
+	announcementService := services.NewAnnouncementService(db, mailer, cfg.AppURL, cfg.MailLocation)
 
 	// Create server instance
 	srv, err := app.NewServer(
@@ -52,6 +62,7 @@ func main() {
 		userGroupService,
 		voteService,
 		candidacyService,
+		announcementService,
 		cfg,
 		db,
 	)

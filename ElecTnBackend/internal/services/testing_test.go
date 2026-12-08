@@ -71,7 +71,7 @@ func newTestDB(t *testing.T) *gorm.DB {
 
 func resetTestDB(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	const truncate = `TRUNCATE TABLE users, user_groups, user_group_members, election_groups, elections, election_audiences, candidacies, candidacy_logos, user_vote_trackings, vote_counts, blank_vote_counts RESTART IDENTITY CASCADE`
+	const truncate = `TRUNCATE TABLE users, user_groups, user_group_members, election_groups, elections, election_audiences, candidacies, candidacy_logos, user_vote_trackings, vote_counts, blank_vote_counts, email_campaigns, email_campaign_elections, email_campaign_recipients RESTART IDENTITY CASCADE`
 	if err := db.Exec(truncate).Error; err != nil {
 		t.Fatalf("truncate test tables: %v", err)
 	}

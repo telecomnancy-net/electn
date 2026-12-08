@@ -34,6 +34,64 @@ type AddUserGroupMembersRequest struct {
 	Members []UserImportItem `json:"members"`
 }
 
+// AnnouncementCampaign defines model for AnnouncementCampaign.
+type AnnouncementCampaign struct {
+	CreatedAt     *time.Time          `json:"created_at,omitempty"`
+	CreatedByUuid *openapi_types.UUID `json:"created_by_uuid,omitempty"`
+	FailedCount   *int                `json:"failed_count,omitempty"`
+	FinishedAt    *time.Time          `json:"finished_at,omitempty"`
+	Intro         *string             `json:"intro,omitempty"`
+	LastError     *string             `json:"last_error,omitempty"`
+	SentCount     *int                `json:"sent_count,omitempty"`
+	StartedAt     *time.Time          `json:"started_at,omitempty"`
+
+	// Status queued, sending, completed or failed
+	Status          *string             `json:"status,omitempty"`
+	Subject         *string             `json:"subject,omitempty"`
+	TotalRecipients *int                `json:"total_recipients,omitempty"`
+	Uuid            *openapi_types.UUID `json:"uuid,omitempty"`
+}
+
+// AnnouncementCampaignDetail defines model for AnnouncementCampaignDetail.
+type AnnouncementCampaignDetail struct {
+	Campaign *AnnouncementCampaign  `json:"campaign,omitempty"`
+	Failures *[]AnnouncementFailure `json:"failures,omitempty"`
+}
+
+// AnnouncementCampaignList defines model for AnnouncementCampaignList.
+type AnnouncementCampaignList struct {
+	Campaigns *[]AnnouncementCampaign `json:"campaigns,omitempty"`
+	Total     *int64                  `json:"total,omitempty"`
+}
+
+// AnnouncementFailure defines model for AnnouncementFailure.
+type AnnouncementFailure struct {
+	Email *string `json:"email,omitempty"`
+	Error *string `json:"error,omitempty"`
+}
+
+// AnnouncementPreview defines model for AnnouncementPreview.
+type AnnouncementPreview struct {
+	Html *string `json:"html,omitempty"`
+
+	// RecipientCount Users with at least one eligible election.
+	RecipientCount *int `json:"recipient_count,omitempty"`
+
+	// SkippedUserCount Users who would receive nothing because they have no eligible election.
+	SkippedUserCount *int    `json:"skipped_user_count,omitempty"`
+	Subject          *string `json:"subject,omitempty"`
+	Text             *string `json:"text,omitempty"`
+}
+
+// AnnouncementRequest defines model for AnnouncementRequest.
+type AnnouncementRequest struct {
+	ElectionUuids []openapi_types.UUID `json:"election_uuids"`
+
+	// Intro Optional introduction shown above the generated election list.
+	Intro   *string `json:"intro,omitempty"`
+	Subject string  `json:"subject"`
+}
+
 // Ballot defines model for Ballot.
 type Ballot struct {
 	Groups *[]BallotGroup `json:"groups,omitempty"`
@@ -363,6 +421,12 @@ type UserImportReport struct {
 	TotalRows      *int          `json:"total_rows,omitempty"`
 }
 
+// GetAnnouncementsParams defines parameters for GetAnnouncements.
+type GetAnnouncementsParams struct {
+	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // GetAuthCallbackParams defines parameters for GetAuthCallback.
 type GetAuthCallbackParams struct {
 	Code             string  `form:"code" json:"code"`
@@ -409,6 +473,12 @@ type GetUsersParams struct {
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// PostAnnouncementsJSONRequestBody defines body for PostAnnouncements for application/json ContentType.
+type PostAnnouncementsJSONRequestBody = AnnouncementRequest
+
+// PostAnnouncementsPreviewJSONRequestBody defines body for PostAnnouncementsPreview for application/json ContentType.
+type PostAnnouncementsPreviewJSONRequestBody = AnnouncementRequest
 
 // PostElectionGroupsJSONRequestBody defines body for PostElectionGroups for application/json ContentType.
 type PostElectionGroupsJSONRequestBody = CreateElectionGroupRequest
@@ -531,6 +601,25 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+	// GetAnnouncements request
+	GetAnnouncements(ctx context.Context, params *GetAnnouncementsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAnnouncementsWithBody request with any body
+	PostAnnouncementsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostAnnouncements(ctx context.Context, body PostAnnouncementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAnnouncementsPreviewWithBody request with any body
+	PostAnnouncementsPreviewWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostAnnouncementsPreview(ctx context.Context, body PostAnnouncementsPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAnnouncement request
+	GetAnnouncement(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAnnouncementRetry request
+	PostAnnouncementRetry(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetAuthCallback request
 	GetAuthCallback(ctx context.Context, params *GetAuthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -691,6 +780,90 @@ type ClientInterface interface {
 	PostUsersImportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PostUsersImport(ctx context.Context, body PostUsersImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *Client) GetAnnouncements(ctx context.Context, params *GetAnnouncementsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAnnouncementsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostAnnouncementsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAnnouncementsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostAnnouncements(ctx context.Context, body PostAnnouncementsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAnnouncementsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostAnnouncementsPreviewWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAnnouncementsPreviewRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostAnnouncementsPreview(ctx context.Context, body PostAnnouncementsPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAnnouncementsPreviewRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetAnnouncement(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAnnouncementRequest(c.Server, campaignUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostAnnouncementRetry(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAnnouncementRetryRequest(c.Server, campaignUuid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 func (c *Client) GetAuthCallback(ctx context.Context, params *GetAuthCallbackParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -1399,6 +1572,219 @@ func (c *Client) PostUsersImport(ctx context.Context, body PostUsersImportJSONRe
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetAnnouncementsRequest generates requests for GetAnnouncements
+func NewGetAnnouncementsRequest(server string, params *GetAnnouncementsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/announcements")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "offset", runtime.ParamLocationQuery, *params.Offset); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostAnnouncementsRequest calls the generic PostAnnouncements builder with application/json body
+func NewPostAnnouncementsRequest(server string, body PostAnnouncementsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostAnnouncementsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostAnnouncementsRequestWithBody generates requests for PostAnnouncements with any type of body
+func NewPostAnnouncementsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/announcements")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostAnnouncementsPreviewRequest calls the generic PostAnnouncementsPreview builder with application/json body
+func NewPostAnnouncementsPreviewRequest(server string, body PostAnnouncementsPreviewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostAnnouncementsPreviewRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostAnnouncementsPreviewRequestWithBody generates requests for PostAnnouncementsPreview with any type of body
+func NewPostAnnouncementsPreviewRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/announcements/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAnnouncementRequest generates requests for GetAnnouncement
+func NewGetAnnouncementRequest(server string, campaignUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "campaignUuid", runtime.ParamLocationPath, campaignUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/announcements/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostAnnouncementRetryRequest generates requests for PostAnnouncementRetry
+func NewPostAnnouncementRetryRequest(server string, campaignUuid openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "campaignUuid", runtime.ParamLocationPath, campaignUuid)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/announcements/%s/retry", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetAuthCallbackRequest generates requests for GetAuthCallback
@@ -3222,6 +3608,25 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+	// GetAnnouncementsWithResponse request
+	GetAnnouncementsWithResponse(ctx context.Context, params *GetAnnouncementsParams, reqEditors ...RequestEditorFn) (*GetAnnouncementsResponse, error)
+
+	// PostAnnouncementsWithBodyWithResponse request with any body
+	PostAnnouncementsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAnnouncementsResponse, error)
+
+	PostAnnouncementsWithResponse(ctx context.Context, body PostAnnouncementsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostAnnouncementsResponse, error)
+
+	// PostAnnouncementsPreviewWithBodyWithResponse request with any body
+	PostAnnouncementsPreviewWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAnnouncementsPreviewResponse, error)
+
+	PostAnnouncementsPreviewWithResponse(ctx context.Context, body PostAnnouncementsPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*PostAnnouncementsPreviewResponse, error)
+
+	// GetAnnouncementWithResponse request
+	GetAnnouncementWithResponse(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetAnnouncementResponse, error)
+
+	// PostAnnouncementRetryWithResponse request
+	PostAnnouncementRetryWithResponse(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostAnnouncementRetryResponse, error)
+
 	// GetAuthCallbackWithResponse request
 	GetAuthCallbackWithResponse(ctx context.Context, params *GetAuthCallbackParams, reqEditors ...RequestEditorFn) (*GetAuthCallbackResponse, error)
 
@@ -3382,6 +3787,127 @@ type ClientWithResponsesInterface interface {
 	PostUsersImportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostUsersImportResponse, error)
 
 	PostUsersImportWithResponse(ctx context.Context, body PostUsersImportJSONRequestBody, reqEditors ...RequestEditorFn) (*PostUsersImportResponse, error)
+}
+
+type GetAnnouncementsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AnnouncementCampaignList
+	JSON403      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAnnouncementsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAnnouncementsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostAnnouncementsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON202      *AnnouncementCampaign
+	JSON400      *Error
+	JSON403      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAnnouncementsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAnnouncementsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostAnnouncementsPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AnnouncementPreview
+	JSON400      *Error
+	JSON403      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAnnouncementsPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAnnouncementsPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetAnnouncementResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AnnouncementCampaignDetail
+	JSON403      *Error
+	JSON404      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAnnouncementResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAnnouncementResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostAnnouncementRetryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON202      *AnnouncementCampaign
+	JSON403      *Error
+	JSON404      *Error
+	JSON409      *Error
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAnnouncementRetryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAnnouncementRetryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
 }
 
 type GetAuthCallbackResponse struct {
@@ -4439,6 +4965,67 @@ func (r PostUsersImportResponse) StatusCode() int {
 	return 0
 }
 
+// GetAnnouncementsWithResponse request returning *GetAnnouncementsResponse
+func (c *ClientWithResponses) GetAnnouncementsWithResponse(ctx context.Context, params *GetAnnouncementsParams, reqEditors ...RequestEditorFn) (*GetAnnouncementsResponse, error) {
+	rsp, err := c.GetAnnouncements(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAnnouncementsResponse(rsp)
+}
+
+// PostAnnouncementsWithBodyWithResponse request with arbitrary body returning *PostAnnouncementsResponse
+func (c *ClientWithResponses) PostAnnouncementsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAnnouncementsResponse, error) {
+	rsp, err := c.PostAnnouncementsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAnnouncementsResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostAnnouncementsWithResponse(ctx context.Context, body PostAnnouncementsJSONRequestBody, reqEditors ...RequestEditorFn) (*PostAnnouncementsResponse, error) {
+	rsp, err := c.PostAnnouncements(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAnnouncementsResponse(rsp)
+}
+
+// PostAnnouncementsPreviewWithBodyWithResponse request with arbitrary body returning *PostAnnouncementsPreviewResponse
+func (c *ClientWithResponses) PostAnnouncementsPreviewWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAnnouncementsPreviewResponse, error) {
+	rsp, err := c.PostAnnouncementsPreviewWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAnnouncementsPreviewResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostAnnouncementsPreviewWithResponse(ctx context.Context, body PostAnnouncementsPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*PostAnnouncementsPreviewResponse, error) {
+	rsp, err := c.PostAnnouncementsPreview(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAnnouncementsPreviewResponse(rsp)
+}
+
+// GetAnnouncementWithResponse request returning *GetAnnouncementResponse
+func (c *ClientWithResponses) GetAnnouncementWithResponse(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetAnnouncementResponse, error) {
+	rsp, err := c.GetAnnouncement(ctx, campaignUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAnnouncementResponse(rsp)
+}
+
+// PostAnnouncementRetryWithResponse request returning *PostAnnouncementRetryResponse
+func (c *ClientWithResponses) PostAnnouncementRetryWithResponse(ctx context.Context, campaignUuid openapi_types.UUID, reqEditors ...RequestEditorFn) (*PostAnnouncementRetryResponse, error) {
+	rsp, err := c.PostAnnouncementRetry(ctx, campaignUuid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAnnouncementRetryResponse(rsp)
+}
+
 // GetAuthCallbackWithResponse request returning *GetAuthCallbackResponse
 func (c *ClientWithResponses) GetAuthCallbackWithResponse(ctx context.Context, params *GetAuthCallbackParams, reqEditors ...RequestEditorFn) (*GetAuthCallbackResponse, error) {
 	rsp, err := c.GetAuthCallback(ctx, params, reqEditors...)
@@ -4952,6 +5539,213 @@ func (c *ClientWithResponses) PostUsersImportWithResponse(ctx context.Context, b
 		return nil, err
 	}
 	return ParsePostUsersImportResponse(rsp)
+}
+
+// ParseGetAnnouncementsResponse parses an HTTP response from a GetAnnouncementsWithResponse call
+func ParseGetAnnouncementsResponse(rsp *http.Response) (*GetAnnouncementsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAnnouncementsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AnnouncementCampaignList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostAnnouncementsResponse parses an HTTP response from a PostAnnouncementsWithResponse call
+func ParsePostAnnouncementsResponse(rsp *http.Response) (*PostAnnouncementsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAnnouncementsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest AnnouncementCampaign
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostAnnouncementsPreviewResponse parses an HTTP response from a PostAnnouncementsPreviewWithResponse call
+func ParsePostAnnouncementsPreviewResponse(rsp *http.Response) (*PostAnnouncementsPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAnnouncementsPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AnnouncementPreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAnnouncementResponse parses an HTTP response from a GetAnnouncementWithResponse call
+func ParseGetAnnouncementResponse(rsp *http.Response) (*GetAnnouncementResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAnnouncementResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AnnouncementCampaignDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostAnnouncementRetryResponse parses an HTTP response from a PostAnnouncementRetryWithResponse call
+func ParsePostAnnouncementRetryResponse(rsp *http.Response) (*PostAnnouncementRetryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAnnouncementRetryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest AnnouncementCampaign
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetAuthCallbackResponse parses an HTTP response from a GetAuthCallbackWithResponse call
@@ -6699,6 +7493,21 @@ func ParsePostUsersImportResponse(rsp *http.Response) (*PostUsersImportResponse,
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// List email announcement campaigns (admin only)
+	// (GET /announcements)
+	GetAnnouncements(ctx echo.Context, params GetAnnouncementsParams) error
+	// Create and queue an announcement campaign (admin only)
+	// (POST /announcements)
+	PostAnnouncements(ctx echo.Context) error
+	// Preview an announcement and count recipients (admin only)
+	// (POST /announcements/preview)
+	PostAnnouncementsPreview(ctx echo.Context) error
+	// Get an announcement campaign and its failed recipients (admin only)
+	// (GET /announcements/{campaignUuid})
+	GetAnnouncement(ctx echo.Context, campaignUuid openapi_types.UUID) error
+	// Retry failed recipients of a campaign (admin only)
+	// (POST /announcements/{campaignUuid}/retry)
+	PostAnnouncementRetry(ctx echo.Context, campaignUuid openapi_types.UUID) error
 	// OAuth2 callback from Google
 	// (GET /auth/callback)
 	GetAuthCallback(ctx echo.Context, params GetAuthCallbackParams) error
@@ -6833,6 +7642,91 @@ type ServerInterface interface {
 // ServerInterfaceWrapper converts echo contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler ServerInterface
+}
+
+// GetAnnouncements converts echo context to params.
+func (w *ServerInterfaceWrapper) GetAnnouncements(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAnnouncementsParams
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "limit", ctx.QueryParams(), &params.Limit)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter limit: %s", err))
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameter("form", true, false, "offset", ctx.QueryParams(), &params.Offset)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter offset: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetAnnouncements(ctx, params)
+	return err
+}
+
+// PostAnnouncements converts echo context to params.
+func (w *ServerInterfaceWrapper) PostAnnouncements(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostAnnouncements(ctx)
+	return err
+}
+
+// PostAnnouncementsPreview converts echo context to params.
+func (w *ServerInterfaceWrapper) PostAnnouncementsPreview(ctx echo.Context) error {
+	var err error
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostAnnouncementsPreview(ctx)
+	return err
+}
+
+// GetAnnouncement converts echo context to params.
+func (w *ServerInterfaceWrapper) GetAnnouncement(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "campaignUuid" -------------
+	var campaignUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "campaignUuid", ctx.Param("campaignUuid"), &campaignUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter campaignUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.GetAnnouncement(ctx, campaignUuid)
+	return err
+}
+
+// PostAnnouncementRetry converts echo context to params.
+func (w *ServerInterfaceWrapper) PostAnnouncementRetry(ctx echo.Context) error {
+	var err error
+	// ------------- Path parameter "campaignUuid" -------------
+	var campaignUuid openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "campaignUuid", ctx.Param("campaignUuid"), &campaignUuid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter campaignUuid: %s", err))
+	}
+
+	ctx.Set(SessionAuthScopes, []string{"admin"})
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.PostAnnouncementRetry(ctx, campaignUuid)
+	return err
 }
 
 // GetAuthCallback converts echo context to params.
@@ -7622,6 +8516,11 @@ func RegisterHandlersWithBaseURL(router EchoRouter, si ServerInterface, baseURL 
 		Handler: si,
 	}
 
+	router.GET(baseURL+"/announcements", wrapper.GetAnnouncements)
+	router.POST(baseURL+"/announcements", wrapper.PostAnnouncements)
+	router.POST(baseURL+"/announcements/preview", wrapper.PostAnnouncementsPreview)
+	router.GET(baseURL+"/announcements/:campaignUuid", wrapper.GetAnnouncement)
+	router.POST(baseURL+"/announcements/:campaignUuid/retry", wrapper.PostAnnouncementRetry)
 	router.GET(baseURL+"/auth/callback", wrapper.GetAuthCallback)
 	router.GET(baseURL+"/auth/google", wrapper.GetAuthGoogle)
 	router.POST(baseURL+"/auth/logout", wrapper.PostAuthLogout)
@@ -7666,6 +8565,190 @@ func RegisterHandlersWithBaseURL(router EchoRouter, si ServerInterface, baseURL 
 	router.POST(baseURL+"/users", wrapper.PostUsers)
 	router.POST(baseURL+"/users/import", wrapper.PostUsersImport)
 
+}
+
+type GetAnnouncementsRequestObject struct {
+	Params GetAnnouncementsParams
+}
+
+type GetAnnouncementsResponseObject interface {
+	VisitGetAnnouncementsResponse(w http.ResponseWriter) error
+}
+
+type GetAnnouncements200JSONResponse AnnouncementCampaignList
+
+func (response GetAnnouncements200JSONResponse) VisitGetAnnouncementsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetAnnouncements403JSONResponse Error
+
+func (response GetAnnouncements403JSONResponse) VisitGetAnnouncementsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementsRequestObject struct {
+	Body *PostAnnouncementsJSONRequestBody
+}
+
+type PostAnnouncementsResponseObject interface {
+	VisitPostAnnouncementsResponse(w http.ResponseWriter) error
+}
+
+type PostAnnouncements202JSONResponse AnnouncementCampaign
+
+func (response PostAnnouncements202JSONResponse) VisitPostAnnouncementsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncements400JSONResponse Error
+
+func (response PostAnnouncements400JSONResponse) VisitPostAnnouncementsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncements403JSONResponse Error
+
+func (response PostAnnouncements403JSONResponse) VisitPostAnnouncementsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncements409JSONResponse Error
+
+func (response PostAnnouncements409JSONResponse) VisitPostAnnouncementsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementsPreviewRequestObject struct {
+	Body *PostAnnouncementsPreviewJSONRequestBody
+}
+
+type PostAnnouncementsPreviewResponseObject interface {
+	VisitPostAnnouncementsPreviewResponse(w http.ResponseWriter) error
+}
+
+type PostAnnouncementsPreview200JSONResponse AnnouncementPreview
+
+func (response PostAnnouncementsPreview200JSONResponse) VisitPostAnnouncementsPreviewResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementsPreview400JSONResponse Error
+
+func (response PostAnnouncementsPreview400JSONResponse) VisitPostAnnouncementsPreviewResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementsPreview403JSONResponse Error
+
+func (response PostAnnouncementsPreview403JSONResponse) VisitPostAnnouncementsPreviewResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetAnnouncementRequestObject struct {
+	CampaignUuid openapi_types.UUID `json:"campaignUuid"`
+}
+
+type GetAnnouncementResponseObject interface {
+	VisitGetAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type GetAnnouncement200JSONResponse AnnouncementCampaignDetail
+
+func (response GetAnnouncement200JSONResponse) VisitGetAnnouncementResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetAnnouncement403JSONResponse Error
+
+func (response GetAnnouncement403JSONResponse) VisitGetAnnouncementResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type GetAnnouncement404JSONResponse Error
+
+func (response GetAnnouncement404JSONResponse) VisitGetAnnouncementResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementRetryRequestObject struct {
+	CampaignUuid openapi_types.UUID `json:"campaignUuid"`
+}
+
+type PostAnnouncementRetryResponseObject interface {
+	VisitPostAnnouncementRetryResponse(w http.ResponseWriter) error
+}
+
+type PostAnnouncementRetry202JSONResponse AnnouncementCampaign
+
+func (response PostAnnouncementRetry202JSONResponse) VisitPostAnnouncementRetryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementRetry403JSONResponse Error
+
+func (response PostAnnouncementRetry403JSONResponse) VisitPostAnnouncementRetryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementRetry404JSONResponse Error
+
+func (response PostAnnouncementRetry404JSONResponse) VisitPostAnnouncementRetryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
+type PostAnnouncementRetry409JSONResponse Error
+
+func (response PostAnnouncementRetry409JSONResponse) VisitPostAnnouncementRetryResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+
+	return json.NewEncoder(w).Encode(response)
 }
 
 type GetAuthCallbackRequestObject struct {
@@ -9375,6 +10458,21 @@ func (response PostUsersImport403JSONResponse) VisitPostUsersImportResponse(w ht
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// List email announcement campaigns (admin only)
+	// (GET /announcements)
+	GetAnnouncements(ctx context.Context, request GetAnnouncementsRequestObject) (GetAnnouncementsResponseObject, error)
+	// Create and queue an announcement campaign (admin only)
+	// (POST /announcements)
+	PostAnnouncements(ctx context.Context, request PostAnnouncementsRequestObject) (PostAnnouncementsResponseObject, error)
+	// Preview an announcement and count recipients (admin only)
+	// (POST /announcements/preview)
+	PostAnnouncementsPreview(ctx context.Context, request PostAnnouncementsPreviewRequestObject) (PostAnnouncementsPreviewResponseObject, error)
+	// Get an announcement campaign and its failed recipients (admin only)
+	// (GET /announcements/{campaignUuid})
+	GetAnnouncement(ctx context.Context, request GetAnnouncementRequestObject) (GetAnnouncementResponseObject, error)
+	// Retry failed recipients of a campaign (admin only)
+	// (POST /announcements/{campaignUuid}/retry)
+	PostAnnouncementRetry(ctx context.Context, request PostAnnouncementRetryRequestObject) (PostAnnouncementRetryResponseObject, error)
 	// OAuth2 callback from Google
 	// (GET /auth/callback)
 	GetAuthCallback(ctx context.Context, request GetAuthCallbackRequestObject) (GetAuthCallbackResponseObject, error)
@@ -9516,6 +10614,139 @@ func NewStrictHandler(ssi StrictServerInterface, middlewares []StrictMiddlewareF
 type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
+}
+
+// GetAnnouncements operation middleware
+func (sh *strictHandler) GetAnnouncements(ctx echo.Context, params GetAnnouncementsParams) error {
+	var request GetAnnouncementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAnnouncements(ctx.Request().Context(), request.(GetAnnouncementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAnnouncements")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetAnnouncementsResponseObject); ok {
+		return validResponse.VisitGetAnnouncementsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostAnnouncements operation middleware
+func (sh *strictHandler) PostAnnouncements(ctx echo.Context) error {
+	var request PostAnnouncementsRequestObject
+
+	var body PostAnnouncementsJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostAnnouncements(ctx.Request().Context(), request.(PostAnnouncementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostAnnouncements")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostAnnouncementsResponseObject); ok {
+		return validResponse.VisitPostAnnouncementsResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostAnnouncementsPreview operation middleware
+func (sh *strictHandler) PostAnnouncementsPreview(ctx echo.Context) error {
+	var request PostAnnouncementsPreviewRequestObject
+
+	var body PostAnnouncementsPreviewJSONRequestBody
+	if err := ctx.Bind(&body); err != nil {
+		return err
+	}
+	request.Body = &body
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostAnnouncementsPreview(ctx.Request().Context(), request.(PostAnnouncementsPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostAnnouncementsPreview")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostAnnouncementsPreviewResponseObject); ok {
+		return validResponse.VisitPostAnnouncementsPreviewResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// GetAnnouncement operation middleware
+func (sh *strictHandler) GetAnnouncement(ctx echo.Context, campaignUuid openapi_types.UUID) error {
+	var request GetAnnouncementRequestObject
+
+	request.CampaignUuid = campaignUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAnnouncement(ctx.Request().Context(), request.(GetAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAnnouncement")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(GetAnnouncementResponseObject); ok {
+		return validResponse.VisitGetAnnouncementResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
+// PostAnnouncementRetry operation middleware
+func (sh *strictHandler) PostAnnouncementRetry(ctx echo.Context, campaignUuid openapi_types.UUID) error {
+	var request PostAnnouncementRetryRequestObject
+
+	request.CampaignUuid = campaignUuid
+
+	handler := func(ctx echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.PostAnnouncementRetry(ctx.Request().Context(), request.(PostAnnouncementRetryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostAnnouncementRetry")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(PostAnnouncementRetryResponseObject); ok {
+		return validResponse.VisitPostAnnouncementRetryResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
 }
 
 // GetAuthCallback operation middleware
@@ -10670,89 +11901,100 @@ func (sh *strictHandler) PostUsersImport(ctx echo.Context) error {
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-	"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",
-	"SZAKGpwFJ8Ht19v/BAAA//+9qMyxqbAAAA==",
+	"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",
+	"+XLznwAAAP//ho3g3I7GAAA=",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file

@@ -146,10 +146,14 @@ func setProductionEnv(t *testing.T) {
 	t.Setenv("GOOGLE_CLIENT_SECRET", "client-secret")
 	t.Setenv("GOOGLE_REDIRECT_URL", "https://app.example.com/auth/callback")
 	t.Setenv("APP_URL", "https://app.example.com/")
+	t.Setenv("ALLOWED_ORIGINS", "https://app.example.com")
 	t.Setenv("GOOGLE_SCOPES", "")
 	t.Setenv("OAUTH_STATE_EXPIRY", "")
 	t.Setenv("SESSION_MAX_AGE", "")
 	t.Setenv("TRUST_PROXY", "")
+	t.Setenv("SMTP_HOST", "smtp.example.com")
+	t.Setenv("SMTP_FROM", "ElectTN <no-reply@example.com>")
+	t.Setenv("SMTP_ENCRYPTION", "starttls")
 }
 
 func TestLoadHonoursAppURL(t *testing.T) {
@@ -163,5 +167,92 @@ func TestLoadHonoursAppURL(t *testing.T) {
 
 	if cfg.AppURL != "https://app.example.com/elections" {
 		t.Fatalf("expected APP_URL to be honoured, got %q", cfg.AppURL)
+	}
+}
+
+func TestLoadMailDefaultsToDevelopmentLogMailer(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+	t.Setenv("SMTP_HOST", "")
+	t.Setenv("SMTP_PORT", "")
+	t.Setenv("SMTP_ENCRYPTION", "")
+	t.Setenv("SMTP_USERNAME", "")
+	t.Setenv("SMTP_PASSWORD", "")
+	t.Setenv("SMTP_FROM", "")
+	t.Setenv("MAIL_TIMEZONE", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+
+	if cfg.SMTPHost != "" {
+		t.Fatalf("expected empty SMTP host, got %q", cfg.SMTPHost)
+	}
+	if cfg.SMTPPort != 587 {
+		t.Fatalf("expected default SMTP port 587, got %d", cfg.SMTPPort)
+	}
+	if cfg.SMTPEncryption != "starttls" {
+		t.Fatalf("expected default encryption starttls, got %q", cfg.SMTPEncryption)
+	}
+	if cfg.MailLocation == nil || cfg.MailLocation.String() != "Africa/Tunis" {
+		t.Fatalf("unexpected mail location: %v", cfg.MailLocation)
+	}
+}
+
+func TestLoadMailPort465SelectsImplicitTLS(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+	t.Setenv("SMTP_HOST", "smtp.example.com")
+	t.Setenv("SMTP_PORT", "465")
+	t.Setenv("SMTP_ENCRYPTION", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.SMTPEncryption != "tls" {
+		t.Fatalf("expected tls encryption for port 465, got %q", cfg.SMTPEncryption)
+	}
+}
+
+func TestLoadRejectsInvalidMailSettings(t *testing.T) {
+	t.Setenv("APP_MODE", "development")
+
+	t.Setenv("SMTP_ENCRYPTION", "ssl")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for an invalid SMTP_ENCRYPTION")
+	}
+
+	t.Setenv("SMTP_ENCRYPTION", "starttls")
+	t.Setenv("SMTP_USERNAME", "user")
+	t.Setenv("SMTP_PASSWORD", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for a missing SMTP_PASSWORD")
+	}
+
+	t.Setenv("SMTP_USERNAME", "")
+	t.Setenv("SMTP_FROM", "not-an-address")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected an error for an invalid SMTP_FROM")
+	}
+}
+
+func TestProductionRequiresSMTPSettings(t *testing.T) {
+	setProductionEnv(t)
+	t.Setenv("SMTP_HOST", "")
+
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SMTP_HOST") {
+		t.Fatalf("expected SMTP_HOST error, got %v", err)
+	}
+
+	setProductionEnv(t)
+	t.Setenv("SMTP_FROM", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SMTP_FROM") {
+		t.Fatalf("expected SMTP_FROM error, got %v", err)
+	}
+
+	setProductionEnv(t)
+	t.Setenv("SMTP_ENCRYPTION", "none")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "SMTP_ENCRYPTION") {
+		t.Fatalf("expected SMTP_ENCRYPTION error, got %v", err)
 	}
 }
