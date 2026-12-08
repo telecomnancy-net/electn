@@ -89,8 +89,25 @@ func (m *SMTPMailer) Send(ctx context.Context, msg Message) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+
+	// Providers close idle connections between two campaigns. The first attempt
+	// on a stale socket fails before the payload is written, so reconnecting and
+	// retrying once avoids marking a recipient as failed for a transient error.
+	reusing := m.client != nil
+	retryable, err := m.sendLocked(msg)
+	if err != nil && retryable && reusing {
+		m.reset()
+		_, err = m.sendLocked(msg)
+	}
+	return err
+}
+
+// sendLocked writes one message over the shared connection. retryable reports
+// whether the failure happened before the payload reached the server, the only
+// case where retrying cannot deliver the message twice.
+func (m *SMTPMailer) sendLocked(msg Message) (retryable bool, err error) {
 	if err := m.ensureClient(); err != nil {
-		return err
+		return false, err
 	}
 	// Reuse the connection, but bound every individual message: a provider that
 	// stops responding mid-campaign must surface as a recipient failure instead
@@ -98,43 +115,43 @@ func (m *SMTPMailer) Send(ctx context.Context, msg Message) error {
 	if m.conn != nil {
 		if err := m.conn.SetDeadline(time.Now().Add(m.cfg.Timeout)); err != nil {
 			m.reset()
-			return fmt.Errorf("smtp deadline: %w", err)
+			return true, fmt.Errorf("smtp deadline: %w", err)
 		}
 	}
 
 	from, err := mail.ParseAddress(m.cfg.From)
 	if err != nil {
-		m.reset()
-		return fmt.Errorf("invalid sender address: %w", err)
+		return true, fmt.Errorf("invalid sender address: %w", err)
 	}
 	to, err := mail.ParseAddress(msg.To)
 	if err != nil {
-		m.reset()
-		return fmt.Errorf("invalid recipient address: %w", err)
+		return true, fmt.Errorf("invalid recipient address: %w", err)
 	}
 
 	if err := m.client.Mail(from.Address); err != nil {
 		m.reset()
-		return fmt.Errorf("smtp mail from: %w", err)
+		return true, fmt.Errorf("smtp mail from: %w", err)
 	}
 	if err := m.client.Rcpt(to.Address); err != nil {
 		m.reset()
-		return fmt.Errorf("smtp rcpt to: %w", err)
+		return true, fmt.Errorf("smtp rcpt to: %w", err)
 	}
 	writer, err := m.client.Data()
 	if err != nil {
 		m.reset()
-		return fmt.Errorf("smtp data: %w", err)
+		return true, fmt.Errorf("smtp data: %w", err)
 	}
+	// Past this point the server may have accepted a partial message: never
+	// retry, otherwise the recipient could receive the email twice.
 	if _, err := writer.Write(buildMessage(m.cfg.From, msg)); err != nil {
 		m.reset()
-		return fmt.Errorf("smtp write: %w", err)
+		return false, fmt.Errorf("smtp write: %w", err)
 	}
 	if err := writer.Close(); err != nil {
 		m.reset()
-		return fmt.Errorf("smtp close data: %w", err)
+		return false, fmt.Errorf("smtp close data: %w", err)
 	}
-	return nil
+	return false, nil
 }
 
 func (m *SMTPMailer) ensureClient() error {

@@ -434,11 +434,12 @@ func (s *AnnouncementService) ListCampaigns(limit, offset int) ([]*models.EmailC
 
 func (s *AnnouncementService) GetCampaign(campaignUUID uuid.UUID) (*AnnouncementCampaignDetail, error) {
 	var campaign models.EmailCampaign
-	if err := s.db.Where("uuid = ?", campaignUUID).First(&campaign).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrCampaignNotFound
-		}
-		return nil, fmt.Errorf("failed to get campaign: %w", err)
+	result := s.db.Where("uuid = ?", campaignUUID).Limit(1).Find(&campaign)
+	if result.Error != nil {
+		return nil, fmt.Errorf("failed to get campaign: %w", result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return nil, ErrCampaignNotFound
 	}
 
 	var failures []models.EmailCampaignRecipient
@@ -456,12 +457,13 @@ func (s *AnnouncementService) GetCampaign(campaignUUID uuid.UUID) (*Announcement
 func (s *AnnouncementService) RetryCampaign(campaignUUID uuid.UUID) (*models.EmailCampaign, error) {
 	var campaign models.EmailCampaign
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("uuid = ?", campaignUUID).First(&campaign).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				return ErrCampaignNotFound
-			}
-			return fmt.Errorf("failed to get campaign: %w", err)
+		result := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("uuid = ?", campaignUUID).Limit(1).Find(&campaign)
+		if result.Error != nil {
+			return fmt.Errorf("failed to get campaign: %w", result.Error)
+		}
+		if result.RowsAffected == 0 {
+			return ErrCampaignNotFound
 		}
 		if campaign.Status == models.EmailCampaignStatusQueued || campaign.Status == models.EmailCampaignStatusSending {
 			return ErrCampaignInProgress
@@ -559,12 +561,13 @@ func (s *AnnouncementService) worker(ctx context.Context) {
 
 func (s *AnnouncementService) resumeSending(ctx context.Context) {
 	var campaign models.EmailCampaign
-	err := s.db.Where("status = ?", models.EmailCampaignStatusSending).
-		Order("created_at ASC").First(&campaign).Error
-	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			log.Printf("announcement worker: resume campaign: %v", err)
-		}
+	result := s.db.Where("status = ?", models.EmailCampaignStatusSending).
+		Order("created_at ASC").Limit(1).Find(&campaign)
+	if result.Error != nil {
+		log.Printf("announcement worker: resume campaign: %v", result.Error)
+		return
+	}
+	if result.RowsAffected == 0 {
 		return
 	}
 	s.runCampaign(ctx, &campaign)
@@ -572,22 +575,34 @@ func (s *AnnouncementService) resumeSending(ctx context.Context) {
 
 func (s *AnnouncementService) claimQueued() (*models.EmailCampaign, bool) {
 	var campaign models.EmailCampaign
+	claimed := false
+	// Find + RowsAffected avoids GORM logging a "record not found" error on
+	// every poll while no campaign is queued.
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+		result := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 			Where("status = ?", models.EmailCampaignStatusQueued).
-			Order("created_at ASC").First(&campaign).Error; err != nil {
-			return err
+			Order("created_at ASC").Limit(1).Find(&campaign)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return nil
 		}
 		now := time.Now()
-		return tx.Model(&campaign).Updates(map[string]interface{}{
+		if err := tx.Model(&campaign).Updates(map[string]interface{}{
 			"status":     models.EmailCampaignStatusSending,
 			"started_at": now,
-		}).Error
+		}).Error; err != nil {
+			return err
+		}
+		claimed = true
+		return nil
 	})
 	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			log.Printf("announcement worker: claim campaign: %v", err)
-		}
+		log.Printf("announcement worker: claim campaign: %v", err)
+		return nil, false
+	}
+	if !claimed {
 		return nil, false
 	}
 	campaign.Status = models.EmailCampaignStatusSending
