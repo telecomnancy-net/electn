@@ -32,6 +32,9 @@ func TestRenderAnnouncementEscapesAdminAndElectionText(t *testing.T) {
 	if !strings.Contains(htmlBody, "https://app.example.com/elections/uuid") {
 		t.Fatalf("expected election link in HTML body")
 	}
+	if !strings.Contains(htmlBody, `src="https://app.example.com/logo.png"`) {
+		t.Fatalf("expected the brand logo in the HTML body")
+	}
 	if !strings.Contains(textBody, "Présidence") || !strings.Contains(textBody, "https://app.example.com/elections/uuid") {
 		t.Fatalf("unexpected text body:\n%s", textBody)
 	}

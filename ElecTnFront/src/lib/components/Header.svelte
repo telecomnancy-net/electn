@@ -30,11 +30,7 @@
 <header class="sticky top-0 z-40 border-b border-line bg-surface">
 	<div class="mx-auto flex w-full max-w-5xl items-center gap-4 px-4">
 		<a href="/" class="flex items-center gap-2.5 py-3 text-sm font-bold tracking-tight">
-			<span
-				class="flex h-7 w-7 items-center justify-center bg-accent-600 text-[0.6875rem] font-bold text-white"
-			>
-				ET
-			</span>
+			<img src="/logo.png" alt="" class="h-8 w-8 object-contain" />
 			<span class="hidden sm:inline">ElectTN</span>
 		</a>
 

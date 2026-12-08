@@ -90,7 +90,7 @@ h2 { margin: 28px 0 10px; font-size: 16px; text-transform: uppercase; letter-spa
 .election h3 { margin: 0; font-size: 16px; }
 .meta { margin: 3px 0 0; color: #64748b; font-size: 13px; }
 .description { margin: 8px 0 0; }
-.button { display: inline-block; margin-top: 10px; background: #2563eb; color: #ffffff !important; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+.button { display: inline-block; margin-top: 10px; background: #7c005a; color: #ffffff !important; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; }
 .footer { margin-top: 26px; padding-top: 16px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; }
 `
 
@@ -102,6 +102,7 @@ var announcementHTMLTemplate = template.Must(template.New("announcement-html").P
 </head>
 <body>
 <div class="container">
+<img src="{{.AppURL}}/logo.png" alt="ElectTN" width="48" height="48" style="display: block; width: 48px; height: 48px; margin: 0 0 18px; border: 0;">
 {{if .RecipientName}}<p>Bonjour {{.RecipientName}},</p>{{else}}<p>Bonjour,</p>{{end}}
 {{if .Intro}}<p class="intro">{{.Intro}}</p>{{end}}
 <p>Voici les élections pour lesquelles une action est possible avec votre compte ElectTN.</p>
