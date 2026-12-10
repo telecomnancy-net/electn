@@ -409,3 +409,43 @@ func TestAnnouncementRetryAcceptsCampaignWithPendingRecipients(t *testing.T) {
 		t.Fatalf("expected a queued campaign, got %s", retried.Status)
 	}
 }
+
+func TestAnnouncementCampaignDoesNotBlockElectionDeletion(t *testing.T) {
+	db := newTestDB(t)
+	admin := createUser(t, db)
+	createUser(t, db)
+	election := createElectionWithAudience(t, db, admin, "Vote", true, nil, nil)
+
+	svc := NewAnnouncementService(db, &fakeMailer{}, "https://app.example.com", time.UTC)
+	campaign, err := svc.CreateAnnouncement(AnnouncementRequest{
+		Subject:       "Vote ouvert",
+		ElectionUUIDs: []uuid.UUID{election.UUID},
+	}, admin.UUID)
+	if err != nil {
+		t.Fatalf("create announcement: %v", err)
+	}
+
+	if err := NewElectionService(db).DeleteElection(election.UUID, admin.UUID, true); err != nil {
+		t.Fatalf("delete announced election: %v", err)
+	}
+
+	// The campaign and its frozen bodies survive as the audit trail.
+	var recipients int64
+	if err := db.Model(&models.EmailCampaignRecipient{}).
+		Where("campaign_uuid = ?", campaign.UUID).Count(&recipients).Error; err != nil {
+		t.Fatalf("count recipients: %v", err)
+	}
+	if recipients == 0 {
+		t.Fatal("expected the campaign recipients to be kept")
+	}
+
+	// Only the informational election link is cascaded away.
+	var links int64
+	if err := db.Model(&models.EmailCampaignElection{}).
+		Where("campaign_uuid = ?", campaign.UUID).Count(&links).Error; err != nil {
+		t.Fatalf("count election links: %v", err)
+	}
+	if links != 0 {
+		t.Fatalf("expected the election link to be cascaded, got %d", links)
+	}
+}
