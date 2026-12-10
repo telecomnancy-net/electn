@@ -28,6 +28,7 @@ var (
 	ErrCandidacyNotFound     = errors.New("candidacy not found")
 	ErrCandidacyExists       = errors.New("user already has a candidacy for this election")
 	ErrCandidacyClosed       = errors.New("candidacy phase is over")
+	ErrCandidacyNotOpenYet   = errors.New("candidacy phase has not started yet")
 	ErrWithdrawClosed        = errors.New("candidacy phase is over")
 	ErrCandidacyNotOwned     = errors.New("unauthorized: can only withdraw own candidacy")
 	ErrAlreadyVoted          = errors.New("user has already voted in this election")
@@ -42,7 +43,7 @@ var (
 	ErrNoValidRows          = errors.New("no valid row in the imported file")
 	ErrNotEligibleToVote    = errors.New("user is not eligible to vote in this election")
 	ErrNotEligibleCandidacy = errors.New("user is not eligible to submit a candidacy for this election")
-	ErrInvalidSchedule      = errors.New("the closing date must be after the opening date")
+	ErrInvalidSchedule      = errors.New("the candidacy start and the closing date must be before the opening date")
 
 	ErrManualCandidaciesEnabled  = errors.New("candidacies are created manually for this election")
 	ErrManualCandidaciesDisabled = errors.New("manual candidacies are not enabled for this election")

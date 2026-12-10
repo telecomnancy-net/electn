@@ -61,13 +61,16 @@ func TestScheduleNullIsAcceptedOnUpdateOnly(t *testing.T) {
 		if err := validateRequestBody(t, http.MethodPost, path, `{"title":"x","opens_at":null}`); err == nil {
 			t.Fatalf("%s must reject a null opening date", path)
 		}
+		if err := validateRequestBody(t, http.MethodPost, path, `{"title":"x","candidacy_opens_at":null}`); err == nil {
+			t.Fatalf("%s must reject a null candidacy start date", path)
+		}
 	}
 
 	err := validateRequestBody(
 		t,
 		http.MethodPut,
 		"/elections/00000000-0000-0000-0000-000000000000",
-		`{"opens_at":null,"closes_at":null}`,
+		`{"opens_at":null,"closes_at":null,"candidacy_opens_at":null}`,
 	)
 	if err != nil {
 		t.Fatalf("PUT must accept null dates to clear them: %v", err)

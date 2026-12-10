@@ -47,7 +47,7 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 		currentUserUUID,
 		isLiveResults,
 		manualCandidacies,
-		services.ElectionSchedule{OpensAt: req.OpensAt, ClosesAt: req.ClosesAt},
+		services.ElectionSchedule{OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, CandidacyOpensAt: req.CandidacyOpensAt},
 		uuidSlice(req.VoterGroupUuids),
 		uuidSlice(req.CandidateGroupUuids),
 	)
@@ -110,6 +110,15 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 		}
 		params.ChangeClosesAt = true
 		params.ClosesAt = closesAt
+	}
+	if req.CandidacyOpensAt.IsSpecified() {
+		candidacyOpensAt, err := nullableTimeValue(req.CandidacyOpensAt)
+		if err != nil {
+			return api.PutElection400JSONResponse(apiError("invalid_request", "Invalid candidacy start date")).
+				VisitPutElectionResponse(c.Response())
+		}
+		params.ChangeCandidacyOpensAt = true
+		params.CandidacyOpensAt = candidacyOpensAt
 	}
 
 	election, err := s.electionService.UpdateElection(

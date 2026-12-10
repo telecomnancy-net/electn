@@ -68,7 +68,7 @@ func announcementError(c echo.Context, err error, visit func(int, api.Error) err
 	case errors.Is(err, services.ErrElectionNotFound):
 		return visit(http.StatusBadRequest, apiError("invalid_election", "Une élection sélectionnée est introuvable"))
 	case errors.Is(err, services.ErrElectionNotAnnounceable):
-		return visit(http.StatusBadRequest, apiError("election_not_announceable", "Une élection sélectionnée n'est ni ouverte aux votes ni aux candidatures"))
+		return visit(http.StatusBadRequest, apiError("election_not_announceable", "Une élection sélectionnée n'est plus annonçable"))
 	case errors.Is(err, services.ErrNoAnnouncementRecipients):
 		return visit(http.StatusBadRequest, apiError("no_recipients", "Aucun utilisateur n'est éligible aux élections sélectionnées"))
 	case errors.Is(err, services.ErrCampaignInProgress):

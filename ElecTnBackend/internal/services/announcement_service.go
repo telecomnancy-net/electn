@@ -82,6 +82,7 @@ type announcementEligibility struct {
 	announceable        bool
 	isCandidacyPossible bool
 	isVotePossible      bool
+	isVoteUpcoming      bool
 }
 
 type audience struct {
@@ -104,14 +105,15 @@ func (a audience) allows(userGroups map[uuid.UUID]struct{}) bool {
 type announcementRecipient struct {
 	user        models.User
 	candidacies []announcementElection
+	upcoming    []announcementElection
 	votes       []announcementElection
 }
 
 type announcementRoster struct {
-	recipients   []announcementRecipient
-	skipped      int
-	byUser       map[uuid.UUID]announcementRecipient
-	allElections []announcementElection
+	recipients    []announcementRecipient
+	skipped       int
+	byUser        map[uuid.UUID]announcementRecipient
+	eligibilities []announcementEligibility
 }
 
 func (s *AnnouncementService) ValidateRequest(req AnnouncementRequest) (AnnouncementRequest, error) {
@@ -170,6 +172,7 @@ func (s *AnnouncementService) buildRoster(req AnnouncementRequest) (*announcemen
 	eligibilities := make([]announcementEligibility, 0, len(elections))
 	// Keep the admin's selection order stable in the email.
 	byUUID := make(map[uuid.UUID]*models.Election, len(elections))
+	now := time.Now()
 	for i := range elections {
 		byUUID[elections[i].UUID] = &elections[i]
 	}
@@ -179,9 +182,13 @@ func (s *AnnouncementService) buildRoster(req AnnouncementRequest) (*announcemen
 			election:            election,
 			voteAudience:        audienceFor(election, models.AudienceKindVote),
 			candidacyAudience:   audienceFor(election, models.AudienceKindCandidacy),
-			announceable:        election.IsOpen || (!election.HasBeenOpened && !election.ManualCandidacies),
+			announceable:        election.IsOpen || !election.HasBeenOpened,
 			isVotePossible:      election.IsOpen,
-			isCandidacyPossible: !election.IsOpen && !election.HasBeenOpened && !election.ManualCandidacies,
+			isCandidacyPossible: ElectionCandidacyPhase(election, now) == CandidacyPhaseOpen,
+			// Manual candidacies have no user action before the vote opens, so
+			// the only thing to announce is the upcoming opening. Elections
+			// whose candidacy window is already open keep the candidacy section.
+			isVoteUpcoming: election.ManualCandidacies && !election.IsOpen && !election.HasBeenOpened,
 		}
 		if !eligibility.announceable {
 			return nil, fmt.Errorf("%w: %s", ErrElectionNotAnnounceable, election.Title)
@@ -235,10 +242,8 @@ func (s *AnnouncementService) buildRoster(req AnnouncementRequest) (*announcemen
 	}
 
 	roster := &announcementRoster{
-		byUser: make(map[uuid.UUID]announcementRecipient),
-	}
-	for _, election := range elections {
-		roster.allElections = append(roster.allElections, s.announcementElection(&election))
+		byUser:        make(map[uuid.UUID]announcementRecipient),
+		eligibilities: eligibilities,
 	}
 
 	for _, user := range users {
@@ -267,9 +272,17 @@ func (s *AnnouncementService) buildRoster(req AnnouncementRequest) (*announcemen
 					recipient.votes = append(recipient.votes, s.announcementElection(eligibility.election))
 				}
 			}
+			if eligibility.isVoteUpcoming {
+				if _, done := hasVoted[user.UUID][electionUUID]; done {
+					continue
+				}
+				if eligibility.voteAudience.allows(groups) {
+					recipient.upcoming = append(recipient.upcoming, s.announcementElection(eligibility.election))
+				}
+			}
 		}
 
-		if len(recipient.candidacies) == 0 && len(recipient.votes) == 0 {
+		if len(recipient.candidacies) == 0 && len(recipient.upcoming) == 0 && len(recipient.votes) == 0 {
 			roster.skipped++
 			continue
 		}
@@ -331,12 +344,27 @@ func (s *AnnouncementService) PreviewAnnouncement(req AnnouncementRequest, admin
 		// No recipient is eligible: still show what the selected elections look
 		// like, so the admin understands why nobody would receive the message.
 		sample = announcementRecipient{user: models.User{Name: "Aucun destinataire"}}
-		for _, election := range roster.allElections {
-			sample.votes = append(sample.votes, election)
+		for _, eligibility := range roster.eligibilities {
+			item := s.announcementElection(eligibility.election)
+			switch {
+			case eligibility.isVoteUpcoming:
+				sample.upcoming = append(sample.upcoming, item)
+			case eligibility.isCandidacyPossible:
+				sample.candidacies = append(sample.candidacies, item)
+			default:
+				sample.votes = append(sample.votes, item)
+			}
 		}
 	}
 
-	htmlBody, textBody := renderAnnouncementSections(sample.user.Name, validated.Intro, sample.candidacies, sample.votes, s.appURL)
+	htmlBody, textBody := renderAnnouncementSections(
+		sample.user.Name,
+		validated.Intro,
+		sample.candidacies,
+		sample.upcoming,
+		sample.votes,
+		s.appURL,
+	)
 	return &AnnouncementPreview{
 		RecipientCount:   len(roster.recipients),
 		SkippedUserCount: roster.skipped,
@@ -409,7 +437,14 @@ func (s *AnnouncementService) CreateAnnouncement(req AnnouncementRequest, adminU
 			return nil
 		}
 		for _, recipient := range roster.recipients {
-			htmlBody, textBody := renderAnnouncementSections(recipient.user.Name, validated.Intro, recipient.candidacies, recipient.votes, s.appURL)
+			htmlBody, textBody := renderAnnouncementSections(
+				recipient.user.Name,
+				validated.Intro,
+				recipient.candidacies,
+				recipient.upcoming,
+				recipient.votes,
+				s.appURL,
+			)
 			batch = append(batch, models.EmailCampaignRecipient{
 				CampaignUUID: campaign.UUID,
 				UserUUID:     recipient.user.UUID,

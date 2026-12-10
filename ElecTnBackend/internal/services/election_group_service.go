@@ -40,6 +40,10 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 
 		for _, role := range models.GroupRoles {
 			groupUUID := group.UUID
+			candidacyOpensAt := schedule.CandidacyOpensAt
+			if manualCandidacies {
+				candidacyOpensAt = nil
+			}
 			election := models.Election{
 				UUID:              uuid.New(),
 				Title:             fmt.Sprintf("%s — %s", title, role.Label),
@@ -47,6 +51,7 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 				IsOpen:            false,
 				OpensAt:           schedule.OpensAt,
 				ClosesAt:          schedule.ClosesAt,
+				CandidacyOpensAt:  candidacyOpensAt,
 				IsLiveResults:     isLiveResults,
 				ManualCandidacies: manualCandidacies,
 				CreatedByUUID:     createdByUUID,

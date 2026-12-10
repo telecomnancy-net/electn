@@ -134,13 +134,98 @@ func TestAnnouncementRosterHonoursAudiencesAndExistingActions(t *testing.T) {
 	}
 }
 
-func TestAnnouncementRejectsElectionWithoutPossibleAction(t *testing.T) {
+func TestAnnouncementAnnouncesOnlyOpenCandidacies(t *testing.T) {
+	db := newTestDB(t)
+	organiser := createUser(t, db)
+
+	start := time.Now().Add(time.Hour)
+	scheduled := &models.Election{
+		Title:            "À venir",
+		CreatedByUUID:    organiser.UUID,
+		CandidacyOpensAt: &start,
+	}
+	if err := db.Create(scheduled).Error; err != nil {
+		t.Fatalf("create election: %v", err)
+	}
+
+	svc := NewAnnouncementService(db, &fakeMailer{}, "https://app.example.com", time.UTC)
+	validated, err := svc.ValidateRequest(AnnouncementRequest{
+		Subject:       "Élections",
+		ElectionUUIDs: []uuid.UUID{scheduled.UUID},
+	})
+	if err != nil {
+		t.Fatalf("validate request: %v", err)
+	}
+
+	roster, err := svc.buildRoster(validated)
+	if err != nil {
+		t.Fatalf("build roster: %v", err)
+	}
+	if len(roster.recipients) != 0 {
+		t.Fatalf("expected no recipient before the candidacy window opens, got %d", len(roster.recipients))
+	}
+	if roster.skipped != 1 {
+		t.Fatalf("expected the organiser to be skipped, got skipped=%d", roster.skipped)
+	}
+
+	openedAt := time.Now().Add(-time.Minute)
+	if err := db.Model(&models.Election{}).Where("uuid = ?", scheduled.UUID).
+		Update("candidacy_opens_at", openedAt).Error; err != nil {
+		t.Fatalf("open the candidacy window: %v", err)
+	}
+	roster, err = svc.buildRoster(validated)
+	if err != nil {
+		t.Fatalf("build roster after opening: %v", err)
+	}
+	if len(roster.recipients) != 1 || len(roster.recipients[0].candidacies) != 1 {
+		t.Fatalf("expected the organiser to be announced the open candidacy, got %+v", roster.recipients)
+	}
+}
+
+func TestAnnouncementIncludesManualElectionAsUpcoming(t *testing.T) {
 	db := newTestDB(t)
 	admin := createUser(t, db)
+	opensAt := time.Now().Add(48 * time.Hour)
 	manual := &models.Election{
 		Title:             "Candidats manuels",
 		ManualCandidacies: true,
 		CreatedByUUID:     admin.UUID,
+		OpensAt:           &opensAt,
+	}
+	if err := db.Create(manual).Error; err != nil {
+		t.Fatalf("create election: %v", err)
+	}
+
+	svc := NewAnnouncementService(db, &fakeMailer{}, "https://app.example.com", time.UTC)
+	roster, err := svc.buildRoster(AnnouncementRequest{
+		Subject:       "Élections",
+		ElectionUUIDs: []uuid.UUID{manual.UUID},
+	})
+	if err != nil {
+		t.Fatalf("build roster: %v", err)
+	}
+	if len(roster.recipients) != 1 {
+		t.Fatalf("expected the organiser to be announced the upcoming election, got %d", len(roster.recipients))
+	}
+	recipient := roster.recipients[0]
+	if len(recipient.upcoming) != 1 || recipient.upcoming[0].Title != "Candidats manuels" {
+		t.Fatalf("unexpected upcoming elections: %+v", recipient.upcoming)
+	}
+	if len(recipient.candidacies) != 0 || len(recipient.votes) != 0 {
+		t.Fatalf("manual elections must not appear as a candidacy or an open vote: %+v", recipient)
+	}
+}
+
+func TestAnnouncementRejectsManualElectionAlreadyVoted(t *testing.T) {
+	db := newTestDB(t)
+	admin := createUser(t, db)
+	openedAt := time.Now().Add(-time.Hour)
+	manual := &models.Election{
+		Title:             "Scrutin passé",
+		ManualCandidacies: true,
+		HasBeenOpened:     true,
+		CreatedByUUID:     admin.UUID,
+		OpensAt:           &openedAt,
 	}
 	if err := db.Create(manual).Error; err != nil {
 		t.Fatalf("create election: %v", err)

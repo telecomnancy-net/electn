@@ -96,6 +96,9 @@ func (s *ServerHandler) PostElectionCandidacy(c echo.Context, electionUuid types
 		case errors.Is(err, services.ErrCandidacyClosed):
 			return api.PostElectionCandidacy400JSONResponse(apiError("election_open", "Candidacies cannot be submitted once the election is open")).
 				VisitPostElectionCandidacyResponse(c.Response())
+		case errors.Is(err, services.ErrCandidacyNotOpenYet):
+			return api.PostElectionCandidacy400JSONResponse(apiError("candidacy_not_open", "Les candidatures ne sont pas encore ouvertes")).
+				VisitPostElectionCandidacyResponse(c.Response())
 		case errors.Is(err, services.ErrCandidacyExists):
 			return api.PostElectionCandidacy400JSONResponse(apiError("candidacy_exists", "You already submitted a candidacy for this election")).
 				VisitPostElectionCandidacyResponse(c.Response())

@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"elect-tn-backend/internal/models"
 
@@ -153,8 +154,9 @@ func (s *ElectionService) GetEligibility(electionUUID, userUUID uuid.UUID) (*Ele
 		CanVote:             election.IsOpen && isVoter,
 		// Candidacies are only possible before the first opening. Once the
 		// election has been opened and closed, it is finished for candidates.
-		// Users never submit a candidacy when the organiser creates the
-		// candidates manually, regardless of the candidacy audience.
-		CanCandidacy: !election.IsOpen && !election.HasBeenOpened && !election.ManualCandidacies && isCandidate,
+		// A scheduled start also closes the window until its date, and users
+		// never submit a candidacy when the organiser creates the candidates
+		// manually, regardless of the candidacy audience.
+		CanCandidacy: ElectionCandidacyPhase(&election, time.Now()) == CandidacyPhaseOpen && isCandidate,
 	}, nil
 }

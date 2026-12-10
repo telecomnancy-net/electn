@@ -11,18 +11,31 @@ import (
 )
 
 // ElectionSchedule holds the optional automatic opening and closing times of
-// an election. A nil pointer means "not scheduled".
+// an election, plus the optional start of its candidacy period. A nil pointer
+// means "not scheduled".
 type ElectionSchedule struct {
-	OpensAt  *time.Time
-	ClosesAt *time.Time
+	OpensAt          *time.Time
+	ClosesAt         *time.Time
+	CandidacyOpensAt *time.Time
 }
 
 // validate rejects a window that can never be reached. Dates in the past are
-// accepted: the scheduler applies them on its next tick, which also covers a
-// server that was temporarily down.
+// accepted: the scheduler applies the vote dates on its next tick, which also
+// covers a server that was temporarily down.
 func (s ElectionSchedule) validate() error {
 	if s.OpensAt != nil && s.ClosesAt != nil && !s.ClosesAt.After(*s.OpensAt) {
 		return ErrInvalidSchedule
+	}
+	// Candidacies end when the vote opens, so the start of the candidacy
+	// period must come strictly before it (and before the latest possible
+	// vote opening, the scheduled closing date).
+	if s.CandidacyOpensAt != nil {
+		if s.OpensAt != nil && !s.OpensAt.After(*s.CandidacyOpensAt) {
+			return ErrInvalidSchedule
+		}
+		if s.ClosesAt != nil && !s.ClosesAt.After(*s.CandidacyOpensAt) {
+			return ErrInvalidSchedule
+		}
 	}
 	return nil
 }

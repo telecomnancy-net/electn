@@ -121,6 +121,10 @@ type Election struct {
 	// the scheduler clears the corresponding field once it has fired.
 	OpensAt  *time.Time `gorm:"index" json:"opens_at,omitempty"`
 	ClosesAt *time.Time `gorm:"index" json:"closes_at,omitempty"`
+	// CandidacyOpensAt delays the start of the candidacy period. It has no
+	// end date of its own: the first opening of the vote ends candidacies.
+	// A nil value means candidates may apply immediately.
+	CandidacyOpensAt *time.Time `json:"candidacy_opens_at,omitempty"`
 	// ManualCandidacies means the organiser creates the candidates (entities
 	// without an account) instead of letting users submit a candidacy.
 	ManualCandidacies bool           `gorm:"default:false" json:"manual_candidacies"`

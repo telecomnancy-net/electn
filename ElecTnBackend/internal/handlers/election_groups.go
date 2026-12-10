@@ -63,7 +63,7 @@ func (s *ServerHandler) PostElectionGroups(c echo.Context) error {
 		currentUserUUID,
 		isLiveResults,
 		manualCandidacies,
-		services.ElectionSchedule{OpensAt: req.OpensAt, ClosesAt: req.ClosesAt},
+		services.ElectionSchedule{OpensAt: req.OpensAt, ClosesAt: req.ClosesAt, CandidacyOpensAt: req.CandidacyOpensAt},
 		uuidSlice(req.VoterGroupUuids),
 		uuidSlice(req.CandidateGroupUuids),
 	)

@@ -2030,6 +2030,16 @@ components:
           format: date-time
           readOnly: true
           description: Scheduled automatic closing. Cleared once consumed.
+        candidacy_opens_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: Scheduled start of the candidacy period. Candidacies close when the election opens; absent means candidates can apply immediately.
+        candidacy_phase:
+          type: string
+          readOnly: true
+          enum: [manual, scheduled, open, closed]
+          description: Derived state of the candidacy period. Manual means the organiser creates the candidates.
         has_been_opened:
           type: boolean
           readOnly: true
@@ -2166,6 +2176,10 @@ components:
           type: string
           format: date-time
           description: Automatically close the three club elections at this date and time. Omit when not scheduled (null is rejected).
+        candidacy_opens_at:
+          type: string
+          format: date-time
+          description: Start of the candidacy period for the three club elections. Candidacies close when the elections open; omit to allow candidates immediately (null is rejected).
         voter_group_uuids:
           type: array
           maxItems: 50
@@ -2208,6 +2222,10 @@ components:
           type: string
           format: date-time
           description: Automatically close the election at this date and time. Must be after opens_at when both are set. Omit when not scheduled (null is rejected).
+        candidacy_opens_at:
+          type: string
+          format: date-time
+          description: Start of the candidacy period. Candidacies close when the election opens, so it must be before opens_at when both are set. Omit to allow candidates immediately (null is rejected).
         voter_group_uuids:
           type: array
           maxItems: 50
@@ -2245,6 +2263,11 @@ components:
           format: date-time
           nullable: true
           description: New automatic closing date. Null clears it; omit to leave it unchanged.
+        candidacy_opens_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: New candidacy start date. Candidacies close when the election opens, so it must be before opens_at. Null clears it; omit to leave it unchanged.
         voter_group_uuids:
           type: array
           maxItems: 50

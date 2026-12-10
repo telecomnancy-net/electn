@@ -28,6 +28,12 @@ func (s *ElectionService) CreateElection(title, description string, createdByUUI
 	var election models.Election
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
+		candidacyOpensAt := schedule.CandidacyOpensAt
+		if manualCandidacies {
+			// Manual candidates are managed by the organiser: the window
+			// would have no effect for users, so it is not stored.
+			candidacyOpensAt = nil
+		}
 		election = models.Election{
 			UUID:              uuid.New(),
 			Title:             title,
@@ -35,6 +41,7 @@ func (s *ElectionService) CreateElection(title, description string, createdByUUI
 			IsOpen:            false,
 			OpensAt:           schedule.OpensAt,
 			ClosesAt:          schedule.ClosesAt,
+			CandidacyOpensAt:  candidacyOpensAt,
 			IsLiveResults:     isLiveResults,
 			ManualCandidacies: manualCandidacies,
 			CreatedByUUID:     createdByUUID,
@@ -98,6 +105,10 @@ type UpdateElectionParams struct {
 	OpensAt        *time.Time
 	ChangeClosesAt bool
 	ClosesAt       *time.Time
+	// ChangeCandidacyOpensAt replaces the candidacy start date; a nil value
+	// then clears it. Untouched fields keep their value.
+	ChangeCandidacyOpensAt bool
+	CandidacyOpensAt       *time.Time
 }
 
 func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateElectionParams, userUUID uuid.UUID, isAdmin bool) (*models.Election, error) {
@@ -129,6 +140,7 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateEl
 
 		finalOpensAt := election.OpensAt
 		finalClosesAt := election.ClosesAt
+		finalCandidacyOpensAt := election.CandidacyOpensAt
 		if params.ChangeOpensAt {
 			updates["opens_at"] = params.OpensAt
 			finalOpensAt = params.OpensAt
@@ -137,8 +149,22 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateEl
 			updates["closes_at"] = params.ClosesAt
 			finalClosesAt = params.ClosesAt
 		}
-		if params.ChangeOpensAt || params.ChangeClosesAt {
-			if err := (ElectionSchedule{OpensAt: finalOpensAt, ClosesAt: finalClosesAt}).validate(); err != nil {
+		if params.ChangeCandidacyOpensAt {
+			// Manual candidates never use the window; clearing the value also
+			// covers an election switched to manual candidacies earlier.
+			value := params.CandidacyOpensAt
+			if election.ManualCandidacies {
+				value = nil
+			}
+			updates["candidacy_opens_at"] = value
+			finalCandidacyOpensAt = value
+		}
+		if params.ChangeOpensAt || params.ChangeClosesAt || params.ChangeCandidacyOpensAt {
+			if err := (ElectionSchedule{
+				OpensAt:          finalOpensAt,
+				ClosesAt:         finalClosesAt,
+				CandidacyOpensAt: finalCandidacyOpensAt,
+			}).validate(); err != nil {
 				return err
 			}
 		}

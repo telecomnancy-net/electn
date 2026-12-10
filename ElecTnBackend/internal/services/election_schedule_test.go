@@ -24,6 +24,30 @@ func TestCreateElectionRejectsInvalidSchedule(t *testing.T) {
 	}
 }
 
+func TestCreateElectionRejectsCandidacyStartAfterOpening(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+	owner := createUser(t, db)
+
+	opensAt := time.Now().Add(time.Hour)
+	cases := map[string]time.Time{
+		"at the opening": opensAt,
+		"after":          opensAt.Add(time.Minute),
+	}
+	for name, candidacyOpensAt := range cases {
+		t.Run(name, func(t *testing.T) {
+			start := candidacyOpensAt
+			_, err := elections.CreateElection("Bad", "", owner.UUID, false, false, ElectionSchedule{
+				OpensAt:          &opensAt,
+				CandidacyOpensAt: &start,
+			}, nil, nil)
+			if !errors.Is(err, ErrInvalidSchedule) {
+				t.Fatalf("expected ErrInvalidSchedule, got %v", err)
+			}
+		})
+	}
+}
+
 func TestScheduledTransitionOpensElection(t *testing.T) {
 	db := newTestDB(t)
 	elections := NewElectionService(db)

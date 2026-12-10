@@ -54,6 +54,11 @@ func (s *CandidacyService) SubmitCandidacy(electionUUID, userUUID uuid.UUID, mes
 			return ErrCandidacyClosed
 		}
 
+		switch ElectionCandidacyPhase(&election, time.Now()) {
+		case CandidacyPhaseScheduled:
+			return ErrCandidacyNotOpenYet
+		}
+
 		eligible, err := isEligible(tx, electionUUID, userUUID, models.AudienceKindCandidacy)
 		if err != nil {
 			return err

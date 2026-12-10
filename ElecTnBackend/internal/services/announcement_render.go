@@ -25,16 +25,18 @@ type announcementRenderData struct {
 	Intro         string
 	AppURL        string
 	Candidacies   []announcementElection
+	Upcoming      []announcementElection
 	Votes         []announcementElection
 }
 
 // renderAnnouncementSections renders one recipient with explicit sections.
-func renderAnnouncementSections(recipientName, intro string, candidacies, votes []announcementElection, appURL string) (string, string) {
+func renderAnnouncementSections(recipientName, intro string, candidacies, upcoming, votes []announcementElection, appURL string) (string, string) {
 	data := announcementRenderData{
 		RecipientName: strings.TrimSpace(recipientName),
 		Intro:         strings.TrimSpace(intro),
 		AppURL:        strings.TrimSuffix(appURL, "/"),
 		Candidacies:   candidacies,
+		Upcoming:      upcoming,
 		Votes:         votes,
 	}
 
@@ -105,7 +107,7 @@ var announcementHTMLTemplate = template.Must(template.New("announcement-html").P
 <img src="{{.AppURL}}/logo.png" alt="ElectTN" width="48" height="48" style="display: block; width: 48px; height: 48px; margin: 0 0 18px; border: 0;">
 {{if .RecipientName}}<p>Bonjour {{.RecipientName}},</p>{{else}}<p>Bonjour,</p>{{end}}
 {{if .Intro}}<p class="intro">{{.Intro}}</p>{{end}}
-<p>Voici les élections pour lesquelles une action est possible avec votre compte ElectTN.</p>
+<p>Voici les élections liées à votre compte ElectTN.</p>
 {{if .Candidacies}}
 <h2>Candidatures ouvertes</h2>
 {{range .Candidacies}}
@@ -113,9 +115,20 @@ var announcementHTMLTemplate = template.Must(template.New("announcement-html").P
 <h3>{{.Title}}{{if .RoleLabel}} — {{.RoleLabel}}{{end}}</h3>
 {{if .GroupTitle}}<p class="meta">{{.GroupTitle}}</p>{{end}}
 {{if .Description}}<p class="description">{{.Description}}</p>{{end}}
-{{if .OpensAt}}<p class="meta">Ouverture le {{.OpensAt}}</p>{{end}}
-{{if .ClosesAt}}<p class="meta">Fermeture le {{.ClosesAt}}</p>{{end}}
+{{if .OpensAt}}<p class="meta">Candidatures closes à l'ouverture du scrutin le {{.OpensAt}}</p>{{end}}
 <a class="button" href="{{.URL}}">Déposer ma candidature</a>
+</div>
+{{end}}
+{{end}}
+{{if .Upcoming}}
+<h2>Scrutins à venir</h2>
+{{range .Upcoming}}
+<div class="election">
+<h3>{{.Title}}{{if .RoleLabel}} — {{.RoleLabel}}{{end}}</h3>
+{{if .GroupTitle}}<p class="meta">{{.GroupTitle}}</p>{{end}}
+{{if .Description}}<p class="description">{{.Description}}</p>{{end}}
+{{if .OpensAt}}<p class="meta">Ouverture le {{.OpensAt}}{{if .ClosesAt}} · fermeture le {{.ClosesAt}}{{end}}</p>{{else}}<p class="meta">Ouverture prochaine</p>{{end}}
+<a class="button" href="{{.URL}}">Consulter l'élection</a>
 </div>
 {{end}}
 {{end}}
@@ -141,15 +154,24 @@ var announcementTextTemplate = texttemplate.Must(texttemplate.New("announcement-
 
 {{if .Intro}}{{.Intro}}
 
-{{end}}Voici les élections pour lesquelles une action est possible avec votre compte ElectTN.
+{{end}}Voici les élections liées à votre compte ElectTN.
 {{if .Candidacies}}
 CANDIDATURES OUVERTES
 {{range .Candidacies}}
 - {{.Title}}{{if .RoleLabel}} ({{.RoleLabel}}){{end}}
 {{if .GroupTitle}}  {{.GroupTitle}}
 {{end}}{{if .Description}}  {{.Description}}
-{{end}}{{if .OpensAt}}  Ouverture le {{.OpensAt}}
-{{end}}{{if .ClosesAt}}  Fermeture le {{.ClosesAt}}
+{{end}}{{if .OpensAt}}  Candidatures closes à l'ouverture du scrutin le {{.OpensAt}}
+{{end}}  {{.URL}}
+{{end}}{{end}}
+{{if .Upcoming}}
+SCRUTINS À VENIR
+{{range .Upcoming}}
+- {{.Title}}{{if .RoleLabel}} ({{.RoleLabel}}){{end}}
+{{if .GroupTitle}}  {{.GroupTitle}}
+{{end}}{{if .Description}}  {{.Description}}
+{{end}}{{if .OpensAt}}  Ouverture le {{.OpensAt}}{{if .ClosesAt}} · fermeture le {{.ClosesAt}}{{end}}
+{{else}}  Ouverture prochaine
 {{end}}  {{.URL}}
 {{end}}{{end}}
 {{if .Votes}}
