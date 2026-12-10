@@ -55,6 +55,11 @@
 		<Alert tone="error" message={data.error} />
 	</div>
 {/if}
+{#if data.deleted}
+	<div class="mt-4">
+		<Alert tone="success" message="L'élection a bien été supprimée." />
+	</div>
+{/if}
 
 <div class="mt-6">
 	{#if !hasContent && !data.error}
@@ -214,7 +219,11 @@
 										method="POST"
 										action="?/delete"
 										onsubmit={(event) => {
-											if (!confirm(`Supprimer définitivement « ${election.title} » ?`)) {
+											if (
+												!confirm(
+													`Supprimer définitivement « ${election.title} » ? Les votes et candidatures seront supprimés ; les emails déjà envoyés restent dans l'historique.`
+												)
+											) {
 												event.preventDefault();
 											}
 										}}

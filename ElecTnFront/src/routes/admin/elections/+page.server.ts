@@ -10,7 +10,7 @@ export const load: PageServerLoad = async (event) => {
 		loadElectionOverview(event),
 		loadUserGroups(event)
 	]);
-	return { ...overview, userGroups };
+	return { ...overview, userGroups, deleted: event.url.searchParams.get('deleted') === '1' };
 };
 
 export const actions: Actions = {
@@ -51,7 +51,7 @@ export const actions: Actions = {
 			return fail(response.status, { message: await readApiError(response) });
 		}
 
-		throw redirect(303, '/admin/elections');
+		throw redirect(303, '/admin/elections?deleted=1');
 	},
 
 	toggleGroup: async (event) => {
