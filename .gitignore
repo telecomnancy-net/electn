@@ -7,6 +7,7 @@
 # Local-only artifacts: review notes and terminal session dumps.
 review.md
 review.md.back
+security-review.md
 ElecTnBackend/typescript
 
 # OS / editor
