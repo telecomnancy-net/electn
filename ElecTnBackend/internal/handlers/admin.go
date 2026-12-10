@@ -57,7 +57,7 @@ func (s *ServerHandler) PostElections(c echo.Context) error {
 				VisitPostElectionsResponse(c.Response())
 		}
 		if errors.Is(err, services.ErrInvalidSchedule) {
-			return api.PostElections400JSONResponse(apiError("invalid_schedule", "The closing date must be after the opening date")).
+			return api.PostElections400JSONResponse(apiError("invalid_schedule", "Les dates programmées sont incohérentes : la fermeture et le début des candidatures doivent précéder l’ouverture.")).
 				VisitPostElectionsResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to create election"))
@@ -139,7 +139,7 @@ func (s *ServerHandler) PutElection(c echo.Context, electionUuid types.UUID) err
 			return api.PutElection400JSONResponse(apiError("invalid_group", "One of the selected groups does not exist")).
 				VisitPutElectionResponse(c.Response())
 		case errors.Is(err, services.ErrInvalidSchedule):
-			return api.PutElection400JSONResponse(apiError("invalid_schedule", "The closing date must be after the opening date")).
+			return api.PutElection400JSONResponse(apiError("invalid_schedule", "Les dates programmées sont incohérentes : la fermeture et le début des candidatures doivent précéder l’ouverture.")).
 				VisitPutElectionResponse(c.Response())
 		}
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to update election"))

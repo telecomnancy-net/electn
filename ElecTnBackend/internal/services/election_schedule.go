@@ -19,6 +19,14 @@ type ElectionSchedule struct {
 	CandidacyOpensAt *time.Time
 }
 
+// withoutCandidacyWindow drops the candidacy start for elections whose
+// candidates are created by the organiser. The window would have no effect, so
+// it must neither be stored nor validated.
+func (s ElectionSchedule) withoutCandidacyWindow() ElectionSchedule {
+	s.CandidacyOpensAt = nil
+	return s
+}
+
 // validate rejects a window that can never be reached. Dates in the past are
 // accepted: the scheduler applies the vote dates on its next tick, which also
 // covers a server that was temporarily down.

@@ -43,7 +43,7 @@ var (
 	ErrNoValidRows          = errors.New("no valid row in the imported file")
 	ErrNotEligibleToVote    = errors.New("user is not eligible to vote in this election")
 	ErrNotEligibleCandidacy = errors.New("user is not eligible to submit a candidacy for this election")
-	ErrInvalidSchedule      = errors.New("the candidacy start and the closing date must be before the opening date")
+	ErrInvalidSchedule      = errors.New("the closing date and the candidacy start must be before the opening date")
 
 	ErrManualCandidaciesEnabled  = errors.New("candidacies are created manually for this election")
 	ErrManualCandidaciesDisabled = errors.New("manual candidacies are not enabled for this election")
@@ -54,7 +54,7 @@ var (
 	ErrCandidacyLogoTooLarge     = errors.New("candidacy logo is too large")
 	ErrCandidacyLogoInvalid      = errors.New("candidacy logo format is not supported")
 
-	ErrElectionNotAnnounceable  = errors.New("election is neither open for votes nor for candidacies")
+	ErrElectionNotAnnounceable  = errors.New("election cannot be announced anymore")
 	ErrNoAnnouncementRecipients = errors.New("no user is eligible for the selected elections")
 	ErrCampaignNotFound         = errors.New("email campaign not found")
 	ErrCampaignInProgress       = errors.New("an email campaign is already queued or sending")

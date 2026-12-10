@@ -28,10 +28,11 @@
 	const defaultSubject = 'Élections ElectTN : vos prochaines actions';
 	const subject = $derived(form && 'subject' in form ? String(form.subject ?? '') : defaultSubject);
 	const intro = $derived(form && 'intro' in form ? String(form.intro ?? '') : '');
+	const selectableElections = $derived(data.elections.filter((election) => election.selectable));
 	const selected = $derived(
 		form && 'electionUuids' in form
 			? ((form.electionUuids as string[] | undefined) ?? [])
-			: data.elections.map((election) => election.uuid)
+			: selectableElections.map((election) => election.uuid)
 	);
 
 	const hasActiveCampaign = $derived(
@@ -116,8 +117,9 @@
 			<div>
 				<h2 class="text-base font-semibold">Élections à annoncer</h2>
 				<p class="mt-1 text-sm text-muted">
-					Seules les élections ouvertes au vote, en phase de candidature ou dont l'ouverture est
-					programmée sont proposées.
+					Seules les élections ouvertes au vote, avec des candidatures ouvertes ou dont l'ouverture
+					est programmée sont proposées. Une élection dont les candidatures ne sont pas encore
+					ouvertes apparaîtra ici le jour venu.
 				</p>
 			</div>
 
@@ -131,12 +133,13 @@
 			{:else}
 				<div class="max-h-72 space-y-2 overflow-y-auto border border-line p-3">
 					{#each data.elections as election (election.uuid)}
-						<label class="flex items-start gap-3 text-sm">
+						<label class="flex items-start gap-3 text-sm {election.selectable ? '' : 'opacity-60'}">
 							<input
 								type="checkbox"
 								name="election_uuids"
 								value={election.uuid}
 								checked={selected.includes(election.uuid)}
+								disabled={!election.selectable}
 								class="mt-0.5 h-4 w-4 accent-accent-600"
 							/>
 							<span>
@@ -144,10 +147,17 @@
 								<span class="text-xs text-muted">
 									{election.isOpen
 										? 'Vote ouvert'
-										: election.isUpcoming
-											? 'Ouverture prochaine'
-											: 'Candidatures ouvertes'}
+										: election.candidacyPhase === 'scheduled'
+											? 'Candidatures à venir'
+											: election.isUpcoming
+												? 'Ouverture prochaine'
+												: 'Candidatures ouvertes'}
 								</span>
+								{#if !election.selectable}
+									<span class="block text-xs text-muted">
+										Disponible à l'ouverture des candidatures.
+									</span>
+								{/if}
 							</span>
 						</label>
 					{/each}
@@ -186,7 +196,7 @@
 					type="submit"
 					formaction="?/preview"
 					class="btn btn-outline"
-					disabled={data.elections.length === 0}
+					disabled={selectableElections.length === 0}
 				>
 					Prévisualiser
 				</button>
@@ -194,7 +204,7 @@
 					type="submit"
 					formaction="?/send"
 					class="btn btn-primary"
-					disabled={data.elections.length === 0}
+					disabled={selectableElections.length === 0}
 					onclick={(event) => {
 						if (!confirm('Envoyer cette annonce aux utilisateurs éligibles ?')) {
 							event.preventDefault();

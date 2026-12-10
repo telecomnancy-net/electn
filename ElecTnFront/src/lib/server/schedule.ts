@@ -40,10 +40,19 @@ export function schedulePayload(values: ScheduleValues): {
 // instants converted by the browser. The visible datetime fields are inputs
 // only: they are disabled without JavaScript because a timezone-less wall clock
 // cannot be resolved on the server.
-export function readSchedule(form: FormData): ScheduleResult {
+//
+// ignoreCandidacy drops the candidacy start (and its validation) for manual
+// candidacies: the field is hidden then, and its hidden input still carries the
+// last typed value.
+export function readSchedule(
+	form: FormData,
+	options: { ignoreCandidacy?: boolean } = {}
+): ScheduleResult {
 	const opensIso = String(form.get('opens_at') ?? '').trim();
 	const closesIso = String(form.get('closes_at') ?? '').trim();
-	const candidacyOpensIso = String(form.get('candidacy_opens_at') ?? '').trim();
+	const candidacyOpensIso = options.ignoreCandidacy
+		? ''
+		: String(form.get('candidacy_opens_at') ?? '').trim();
 
 	const opensDate = opensIso ? new Date(opensIso) : null;
 	const closesDate = closesIso ? new Date(closesIso) : null;

@@ -81,6 +81,43 @@ func TestManualCandidaciesIgnoreTheWindow(t *testing.T) {
 	}
 }
 
+// A hidden form field can still submit a candidacy start after the organiser
+// switched to manual candidates. The value must be dropped before validation,
+// otherwise the request fails on a field the user can no longer see.
+func TestManualCandidaciesIgnoreAnInvalidWindow(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+	groups := NewElectionGroupService(db)
+	owner := createUser(t, db)
+
+	opensAt := time.Now().Add(time.Hour)
+	lateStart := opensAt.Add(time.Hour)
+
+	election, err := elections.CreateElection("Manuelle", "", owner.UUID, false, true, ElectionSchedule{
+		OpensAt:          &opensAt,
+		CandidacyOpensAt: &lateStart,
+	}, nil, nil)
+	if err != nil {
+		t.Fatalf("create manual election: %v", err)
+	}
+	if election.CandidacyOpensAt != nil {
+		t.Fatalf("expected the window to be ignored, got %v", election.CandidacyOpensAt)
+	}
+
+	group, err := groups.CreateGroup("Club", "", owner.UUID, false, true, ElectionSchedule{
+		OpensAt:          &opensAt,
+		CandidacyOpensAt: &lateStart,
+	}, nil, nil)
+	if err != nil {
+		t.Fatalf("create manual group: %v", err)
+	}
+	for _, groupElection := range group.Elections {
+		if groupElection.CandidacyOpensAt != nil {
+			t.Fatalf("expected the window to be ignored for group election %s, got %v", groupElection.Title, groupElection.CandidacyOpensAt)
+		}
+	}
+}
+
 func TestUpdateElectionSetsAndClearsCandidacyStart(t *testing.T) {
 	db := newTestDB(t)
 	elections := NewElectionService(db)

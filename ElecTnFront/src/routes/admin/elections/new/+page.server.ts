@@ -28,7 +28,7 @@ export const actions: Actions = {
 		const candidateGroups = manualCandidacies
 			? []
 			: selectedAudience(form, 'candidate_group_uuids');
-		const schedule = readSchedule(form);
+		const schedule = readSchedule(form, { ignoreCandidacy: manualCandidacies });
 
 		const values = {
 			title,

@@ -21,6 +21,11 @@ func NewElectionService(db *gorm.DB) *ElectionService {
 }
 
 func (s *ElectionService) CreateElection(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, schedule ElectionSchedule, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.Election, error) {
+	// Manual candidates never use the window: clear it before validating so a
+	// stale value submitted by a hidden form field cannot reject the request.
+	if manualCandidacies {
+		schedule = schedule.withoutCandidacyWindow()
+	}
 	if err := schedule.validate(); err != nil {
 		return nil, err
 	}
@@ -28,12 +33,6 @@ func (s *ElectionService) CreateElection(title, description string, createdByUUI
 	var election models.Election
 
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		candidacyOpensAt := schedule.CandidacyOpensAt
-		if manualCandidacies {
-			// Manual candidates are managed by the organiser: the window
-			// would have no effect for users, so it is not stored.
-			candidacyOpensAt = nil
-		}
 		election = models.Election{
 			UUID:              uuid.New(),
 			Title:             title,
@@ -41,7 +40,7 @@ func (s *ElectionService) CreateElection(title, description string, createdByUUI
 			IsOpen:            false,
 			OpensAt:           schedule.OpensAt,
 			ClosesAt:          schedule.ClosesAt,
-			CandidacyOpensAt:  candidacyOpensAt,
+			CandidacyOpensAt:  schedule.CandidacyOpensAt,
 			IsLiveResults:     isLiveResults,
 			ManualCandidacies: manualCandidacies,
 			CreatedByUUID:     createdByUUID,

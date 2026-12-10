@@ -22,6 +22,11 @@ func NewElectionGroupService(db *gorm.DB) *ElectionGroupService {
 
 // CreateGroup creates a club group together with one election per role.
 func (s *ElectionGroupService) CreateGroup(title, description string, createdByUUID uuid.UUID, isLiveResults bool, manualCandidacies bool, schedule ElectionSchedule, voterGroupUUIDs, candidateGroupUUIDs []uuid.UUID) (*models.ElectionGroup, error) {
+	// Same rule as CreateElection: the candidacy window is meaningless when
+	// the organiser creates the candidates, so drop it before validating.
+	if manualCandidacies {
+		schedule = schedule.withoutCandidacyWindow()
+	}
 	if err := schedule.validate(); err != nil {
 		return nil, err
 	}
@@ -40,10 +45,6 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 
 		for _, role := range models.GroupRoles {
 			groupUUID := group.UUID
-			candidacyOpensAt := schedule.CandidacyOpensAt
-			if manualCandidacies {
-				candidacyOpensAt = nil
-			}
 			election := models.Election{
 				UUID:              uuid.New(),
 				Title:             fmt.Sprintf("%s — %s", title, role.Label),
@@ -51,7 +52,7 @@ func (s *ElectionGroupService) CreateGroup(title, description string, createdByU
 				IsOpen:            false,
 				OpensAt:           schedule.OpensAt,
 				ClosesAt:          schedule.ClosesAt,
-				CandidacyOpensAt:  candidacyOpensAt,
+				CandidacyOpensAt:  schedule.CandidacyOpensAt,
 				IsLiveResults:     isLiveResults,
 				ManualCandidacies: manualCandidacies,
 				CreatedByUUID:     createdByUUID,

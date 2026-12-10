@@ -43,6 +43,10 @@ export const load: PageServerLoad = async (event) => {
 			title: election.title,
 			isOpen: election.isOpen,
 			isUpcoming: election.manualCandidacies && !election.isOpen && !election.hasBeenOpened,
+			// An election whose candidacy window has not opened yet has nothing
+			// to announce: it is listed for context but cannot be selected.
+			selectable: election.candidacyPhase !== 'scheduled',
+			candidacyPhase: election.candidacyPhase,
 			role: election.role,
 			groupTitle: election.groupUuid ? (groupTitles.get(election.groupUuid) ?? '') : '',
 			opensAt: election.opensAt,
