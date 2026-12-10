@@ -37,13 +37,12 @@ export const load: PageServerLoad = async (event) => {
 
 	const groupTitles = new Map(overview.groups.map((group) => [group.uuid, group.title]));
 	const elections = overview.elections
-		.filter(
-			(election) => election.isOpen || (!election.hasBeenOpened && !election.manualCandidacies)
-		)
+		.filter((election) => election.isOpen || !election.hasBeenOpened)
 		.map((election) => ({
 			uuid: election.uuid,
 			title: election.title,
 			isOpen: election.isOpen,
+			isUpcoming: election.manualCandidacies && !election.isOpen && !election.hasBeenOpened,
 			role: election.role,
 			groupTitle: election.groupUuid ? (groupTitles.get(election.groupUuid) ?? '') : '',
 			opensAt: election.opensAt,

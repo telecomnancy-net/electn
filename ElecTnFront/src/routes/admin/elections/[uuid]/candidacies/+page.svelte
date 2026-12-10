@@ -2,12 +2,7 @@
 	import { page } from '$app/state';
 	import Alert from '$lib/components/Alert.svelte';
 	import StatusBadge from '$lib/components/StatusBadge.svelte';
-	import {
-		candidacyDisplayName,
-		candidacyLogoUrl,
-		formatDate,
-		isCandidacyPhase
-	} from '$lib/domain';
+	import { candidacyDisplayName, candidacyLogoUrl, electionPhase, formatDate } from '$lib/domain';
 
 	let { data, form } = $props();
 
@@ -53,7 +48,7 @@
 		/>
 	</div>
 {:else}
-	{#if !isCandidacyPhase(data.election)}
+	{#if electionPhase(data.election) !== 'preparation'}
 		<p
 			class="mt-4 border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
 		>
@@ -103,7 +98,7 @@
 								</div>
 							</div>
 
-							{#if isCandidacyPhase(data.election)}
+							{#if electionPhase(data.election) === 'preparation'}
 								<div class="mt-4 flex flex-wrap items-end gap-3 border-t border-line pt-3">
 									<form
 										method="POST"
@@ -161,7 +156,7 @@
 			{/if}
 		</section>
 
-		{#if isCandidacyPhase(data.election)}
+		{#if electionPhase(data.election) === 'preparation'}
 			<aside>
 				<form method="POST" action="?/add" enctype="multipart/form-data" class="card space-y-4 p-5">
 					<h2 class="text-base font-semibold">Ajouter un candidat</h2>

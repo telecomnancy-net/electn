@@ -40,8 +40,10 @@ export const actions: Actions = {
 			candidateGroups,
 			opensAt: schedule.values.opensAt,
 			closesAt: schedule.values.closesAt,
+			candidacyOpensAt: schedule.values.candidacyOpensAt,
 			opensAtValue: toLocalInputValue(schedule.values.opensAt ?? ''),
-			closesAtValue: toLocalInputValue(schedule.values.closesAt ?? '')
+			closesAtValue: toLocalInputValue(schedule.values.closesAt ?? ''),
+			candidacyOpensAtValue: toLocalInputValue(schedule.values.candidacyOpensAt ?? '')
 		};
 
 		if (schedule.error) {

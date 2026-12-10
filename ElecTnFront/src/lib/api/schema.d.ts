@@ -720,6 +720,16 @@ export interface components {
              * @description Scheduled automatic closing. Cleared once consumed.
              */
             readonly closes_at?: string;
+            /**
+             * Format: date-time
+             * @description Scheduled start of the candidacy period. Candidacies close when the election opens; absent means candidates can apply immediately.
+             */
+            readonly candidacy_opens_at?: string;
+            /**
+             * @description Derived state of the candidacy period. Manual means the organiser creates the candidates.
+             * @enum {string}
+             */
+            readonly candidacy_phase?: "manual" | "scheduled" | "open" | "closed";
             /** @description True once the election has been opened at least once. After that, closing it ends the candidacy phase. */
             readonly has_been_opened?: boolean;
             is_live_results?: boolean;
@@ -792,6 +802,11 @@ export interface components {
              * @description Automatically close the three club elections at this date and time. Omit when not scheduled (null is rejected).
              */
             closes_at?: string;
+            /**
+             * Format: date-time
+             * @description Start of the candidacy period for the three club elections. Candidacies close when the elections open; omit to allow candidates immediately (null is rejected).
+             */
+            candidacy_opens_at?: string;
             /** @description Groups allowed to vote in all three club elections. Empty means open to everyone. */
             voter_group_uuids?: string[];
             /** @description Groups allowed to submit a candidacy in all three club elections. */
@@ -817,6 +832,11 @@ export interface components {
              * @description Automatically close the election at this date and time. Must be after opens_at when both are set. Omit when not scheduled (null is rejected).
              */
             closes_at?: string;
+            /**
+             * Format: date-time
+             * @description Start of the candidacy period. Candidacies close when the election opens, so it must be before opens_at when both are set. Omit to allow candidates immediately (null is rejected).
+             */
+            candidacy_opens_at?: string;
             /** @description Groups allowed to vote. Empty means open to everyone. */
             voter_group_uuids?: string[];
             /** @description Groups allowed to submit a candidacy. Empty means open to everyone. */
@@ -836,6 +856,11 @@ export interface components {
              * @description New automatic closing date. Null clears it; omit to leave it unchanged.
              */
             closes_at?: string | null;
+            /**
+             * Format: date-time
+             * @description New candidacy start date. Candidacies close when the election opens, so it must be before opens_at. Null clears it; omit to leave it unchanged.
+             */
+            candidacy_opens_at?: string | null;
             /** @description Replace the voting audience. Omit to leave it unchanged; empty means open to everyone. */
             voter_group_uuids?: string[];
             /** @description Replace the candidacy audience. Omit to leave it unchanged; empty means open to everyone. */

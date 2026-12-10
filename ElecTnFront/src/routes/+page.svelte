@@ -3,7 +3,7 @@
 	import ElectionCard from '$lib/components/ElectionCard.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import GroupCard from '$lib/components/GroupCard.svelte';
-	import { isCandidacyPhase, standaloneElections } from '$lib/domain';
+	import { isCandidacyPhase, isUpcomingElection, standaloneElections } from '$lib/domain';
 
 	let { data } = $props();
 
@@ -12,6 +12,9 @@
 	const openElections = $derived(standalone.filter((election) => election.isOpen).slice(0, 6));
 	const upcomingElections = $derived(
 		standalone.filter((election) => isCandidacyPhase(election)).slice(0, 6)
+	);
+	const scheduledElections = $derived(
+		standalone.filter((election) => isUpcomingElection(election)).slice(0, 6)
 	);
 	const hasContent = $derived(groups.length > 0 || standalone.length > 0);
 </script>
@@ -74,6 +77,16 @@
 				<h2 class="mb-4 text-lg font-semibold">Candidatures ouvertes</h2>
 				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 					{#each upcomingElections as election (election.uuid)}
+						<ElectionCard {election} />
+					{/each}
+				</div>
+			</section>
+		{/if}
+		{#if scheduledElections.length > 0}
+			<section class={groups.length > 0 || openElections.length > 0 ? 'mt-10' : ''}>
+				<h2 class="mb-4 text-lg font-semibold">Scrutins à venir</h2>
+				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					{#each scheduledElections as election (election.uuid)}
 						<ElectionCard {election} />
 					{/each}
 				</div>

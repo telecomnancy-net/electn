@@ -22,7 +22,8 @@ export const load: PageServerLoad = async (event) => {
 		election,
 		userGroups,
 		opensAtValue: toLocalInputValue(election.opensAt),
-		closesAtValue: toLocalInputValue(election.closesAt)
+		closesAtValue: toLocalInputValue(election.closesAt),
+		candidacyOpensAtValue: toLocalInputValue(election.candidacyOpensAt)
 	};
 };
 
@@ -53,8 +54,10 @@ export const actions: Actions = {
 			candidateGroups,
 			opensAt: schedule.values.opensAt,
 			closesAt: schedule.values.closesAt,
+			candidacyOpensAt: schedule.values.candidacyOpensAt,
 			opensAtValue: toLocalInputValue(schedule.values.opensAt ?? ''),
-			closesAtValue: toLocalInputValue(schedule.values.closesAt ?? '')
+			closesAtValue: toLocalInputValue(schedule.values.closesAt ?? ''),
+			candidacyOpensAtValue: toLocalInputValue(schedule.values.candidacyOpensAt ?? '')
 		};
 
 		if (schedule.error) {
@@ -78,6 +81,7 @@ export const actions: Actions = {
 				apply_to_group: applyToGroup,
 				opens_at: schedule.values.opensAt,
 				closes_at: schedule.values.closesAt,
+				candidacy_opens_at: schedule.values.candidacyOpensAt,
 				voter_group_uuids: voterGroups,
 				candidate_group_uuids: candidateGroups
 			})

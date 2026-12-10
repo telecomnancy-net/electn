@@ -116,15 +116,16 @@
 			<div>
 				<h2 class="text-base font-semibold">Élections à annoncer</h2>
 				<p class="mt-1 text-sm text-muted">
-					Seules les élections en phase de candidature ou ouvertes au vote sont proposées.
+					Seules les élections ouvertes au vote, en phase de candidature ou dont l'ouverture est
+					programmée sont proposées.
 				</p>
 			</div>
 
 			{#if data.elections.length === 0}
 				<EmptyState title="Aucune élection à annoncer">
 					<p class="text-sm text-muted">
-						Ouvrez une élection ou laissez une phase de candidature en cours pour pouvoir envoyer
-						une annonce.
+						Ouvrez une élection, laissez une phase de candidature en cours ou programmez son
+						ouverture pour pouvoir envoyer une annonce.
 					</p>
 				</EmptyState>
 			{:else}
@@ -141,7 +142,11 @@
 							<span>
 								<span class="block font-medium">{electionLabel(election)}</span>
 								<span class="text-xs text-muted">
-									{election.isOpen ? 'Vote ouvert' : 'Candidatures ouvertes'}
+									{election.isOpen
+										? 'Vote ouvert'
+										: election.isUpcoming
+											? 'Ouverture prochaine'
+											: 'Candidatures ouvertes'}
 								</span>
 							</span>
 						</label>

@@ -7,6 +7,7 @@ import type {
 	BallotElection,
 	BallotGroup,
 	Candidacy,
+	CandidacyPhase,
 	Election,
 	ElectionEligibility,
 	ElectionGroup,
@@ -53,16 +54,25 @@ export function normalizeUser(raw: unknown): User {
 
 export function normalizeElection(raw: unknown): Election {
 	const data = (raw ?? {}) as Raw;
+	const isOpen = bool(data.is_open);
+	const hasBeenOpened = bool(data.has_been_opened);
+	const manualCandidacies = bool(data.manual_candidacies);
 	return {
 		uuid: text(data.uuid),
 		title: text(data.title),
 		description: text(data.description),
-		isOpen: bool(data.is_open),
-		hasBeenOpened: bool(data.has_been_opened),
+		isOpen,
+		hasBeenOpened,
 		opensAt: text(data.opens_at),
 		closesAt: text(data.closes_at),
+		candidacyOpensAt: text(data.candidacy_opens_at),
+		candidacyPhase: normalizeCandidacyPhase(data.candidacy_phase, {
+			isOpen,
+			hasBeenOpened,
+			manualCandidacies
+		}),
 		isLiveResults: bool(data.is_live_results),
-		manualCandidacies: bool(data.manual_candidacies),
+		manualCandidacies,
 		groupUuid: text(data.group_uuid),
 		role: normalizeRole(data.role),
 		voterGroupUuids: stringArray(data.voter_group_uuids),
@@ -71,6 +81,20 @@ export function normalizeElection(raw: unknown): Election {
 		createdAt: text(data.created_at),
 		updatedAt: text(data.updated_at)
 	};
+}
+
+// normalizeCandidacyPhase trusts the API value but falls back to the stored
+// flags, so an older response without the derived field still renders sanely.
+function normalizeCandidacyPhase(
+	value: unknown,
+	flags: { isOpen: boolean; hasBeenOpened: boolean; manualCandidacies: boolean }
+): CandidacyPhase {
+	if (value === 'manual' || value === 'scheduled' || value === 'open' || value === 'closed') {
+		return value;
+	}
+	if (flags.manualCandidacies) return 'manual';
+	if (flags.isOpen || flags.hasBeenOpened) return 'closed';
+	return 'open';
 }
 
 export function normalizeUserGroup(raw: unknown): UserGroup {
@@ -329,12 +353,29 @@ export function phaseLabel(election: Election): string {
 		case 'closed':
 			return 'Scrutin clôturé';
 		default:
-			return 'Candidatures';
+			if (election.manualCandidacies) {
+				return election.opensAt ? 'Scrutin à venir' : 'Candidats désignés';
+			}
+			return election.candidacyPhase === 'scheduled' ? 'Candidatures à venir' : 'Candidatures';
 	}
 }
 
+// isCandidacyPhase marks elections users can still apply to. Elections whose
+// candidates are picked by the organiser are not a candidacy phase at all.
 export function isCandidacyPhase(election: Election): boolean {
-	return electionPhase(election) === 'preparation';
+	return electionPhase(election) === 'preparation' && !election.manualCandidacies;
+}
+
+// isUpcomingElection marks an organiser-managed election that has not opened
+// yet: there is nothing to do but wait for the vote.
+export function isUpcomingElection(election: Election): boolean {
+	return electionPhase(election) === 'preparation' && election.manualCandidacies;
+}
+
+// candidacyIsOpen mirrors the backend rule: users may submit a candidacy only
+// during the open candidacy phase, which ends with the first opening.
+export function candidacyIsOpen(election: Election): boolean {
+	return election.candidacyPhase === 'open';
 }
 
 // resultsAvailable mirrors the backend rule: live results are public while the
@@ -345,9 +386,13 @@ export function resultsAvailable(election: Election): boolean {
 }
 
 // scheduleSummary lists the pending automatic transitions, if any. Dates are
-// cleared by the backend once they fire.
+// cleared by the backend once they fire, except the candidacy start which stays
+// as the opening marker of its window.
 export function scheduleSummary(election: Election): string {
 	const parts: string[] = [];
+	if (election.candidacyPhase === 'scheduled' && election.candidacyOpensAt) {
+		parts.push(`Candidatures dès le ${formatDate(election.candidacyOpensAt)}`);
+	}
 	if (election.opensAt) parts.push(`Ouverture le ${formatDate(election.opensAt)}`);
 	if (election.closesAt) parts.push(`Fermeture le ${formatDate(election.closesAt)}`);
 	return parts.join(' · ');

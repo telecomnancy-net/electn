@@ -4,14 +4,20 @@
 	let {
 		opensAt = '',
 		closesAt = '',
+		candidacyOpensAt = '',
 		opensAtValue = '',
 		closesAtValue = '',
+		candidacyOpensAtValue = '',
+		showCandidacy = true,
 		note = ''
 	}: {
 		opensAt?: string;
 		closesAt?: string;
+		candidacyOpensAt?: string;
 		opensAtValue?: string;
 		closesAtValue?: string;
+		candidacyOpensAtValue?: string;
+		showCandidacy?: boolean;
 		note?: string;
 	} = $props();
 
@@ -20,14 +26,18 @@
 	// the server, which runs in its own timezone.
 	let ready = $state(false);
 
-	// A past date is accepted by the API and applied on the next scheduler tick;
-	// warn about it instead of silently opening the vote right away.
+	// A past vote date is accepted by the API and applied on the next scheduler
+	// tick; warn about it instead of silently opening the vote right away.
 	let pastDate = $state(false);
+	// A past candidacy start needs no scheduler: the window is open immediately.
+	let candidacyPastDate = $state(false);
 
 	let opensInput = $state<HTMLInputElement | null>(null);
 	let closesInput = $state<HTMLInputElement | null>(null);
+	let candidacyOpensInput = $state<HTMLInputElement | null>(null);
 	let opensHidden = $state<HTMLInputElement | null>(null);
 	let closesHidden = $state<HTMLInputElement | null>(null);
+	let candidacyOpensHidden = $state<HTMLInputElement | null>(null);
 
 	// datetime-local has no timezone: turn the user's local choice into the exact
 	// instant the API expects.
@@ -58,6 +68,11 @@
 		refreshPastDate();
 	}
 
+	function syncCandidacyOpens(): void {
+		if (candidacyOpensHidden) candidacyOpensHidden.value = toIsoValue(candidacyOpensInput);
+		refreshPastDate();
+	}
+
 	function isPast(input: HTMLInputElement | null): boolean {
 		if (!input?.value) return false;
 		const date = new Date(input.value);
@@ -66,6 +81,7 @@
 
 	function refreshPastDate(): void {
 		pastDate = isPast(opensInput) || isPast(closesInput);
+		candidacyPastDate = isPast(candidacyOpensInput);
 	}
 
 	onMount(() => {
@@ -73,10 +89,55 @@
 		// the browser before handing the field over to the user.
 		if (opensInput && opensAt) opensInput.value = toLocalValue(opensAt);
 		if (closesInput && closesAt) closesInput.value = toLocalValue(closesAt);
+		if (candidacyOpensInput && candidacyOpensAt) {
+			candidacyOpensInput.value = toLocalValue(candidacyOpensAt);
+		}
 		refreshPastDate();
 		ready = true;
 	});
 </script>
+
+<input
+	bind:this={candidacyOpensHidden}
+	type="hidden"
+	name="candidacy_opens_at"
+	value={candidacyOpensAt}
+/>
+
+{#if showCandidacy}
+	<div class="space-y-4 border-t border-line pt-5">
+		<div>
+			<h2 class="text-sm font-medium">Période de candidatures</h2>
+			<p class="mt-1 text-sm text-muted">
+				Laissez vide pour ouvrir les candidatures immédiatement. Elles ferment automatiquement à
+				l'ouverture du scrutin : il n'y a pas de date de fin distincte.
+			</p>
+		</div>
+
+		<div class="grid gap-4 sm:grid-cols-2">
+			<div>
+				<label for="schedule-candidacy-opens" class="mb-1.5 block text-sm font-medium">
+					Début des candidatures
+				</label>
+				<input
+					id="schedule-candidacy-opens"
+					bind:this={candidacyOpensInput}
+					type="datetime-local"
+					value={candidacyOpensAtValue}
+					disabled={!ready}
+					oninput={syncCandidacyOpens}
+					class="field"
+				/>
+			</div>
+		</div>
+
+		<p class="text-xs text-muted">Heure locale de votre navigateur.</p>
+
+		{#if candidacyPastDate}
+			<p class="text-xs text-muted">Une date déjà passée ouvre les candidatures immédiatement.</p>
+		{/if}
+	</div>
+{/if}
 
 <div class="space-y-4 border-t border-line pt-5">
 	<div>

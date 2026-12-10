@@ -111,8 +111,13 @@
 	<ScheduleFields
 		opensAt={form && 'opensAt' in form ? String(form.opensAt ?? '') : ''}
 		closesAt={form && 'closesAt' in form ? String(form.closesAt ?? '') : ''}
+		candidacyOpensAt={form && 'candidacyOpensAt' in form ? String(form.candidacyOpensAt ?? '') : ''}
 		opensAtValue={form && 'opensAtValue' in form ? String(form.opensAtValue ?? '') : ''}
 		closesAtValue={form && 'closesAtValue' in form ? String(form.closesAtValue ?? '') : ''}
+		candidacyOpensAtValue={form && 'candidacyOpensAtValue' in form
+			? String(form.candidacyOpensAtValue ?? '')
+			: ''}
+		showCandidacy={!manualCandidacies}
 		note={isGroup ? 'Pour un club, cette programmation s’applique aux trois scrutins.' : ''}
 	/>
 

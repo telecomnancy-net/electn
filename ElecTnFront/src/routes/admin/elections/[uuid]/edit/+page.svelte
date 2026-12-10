@@ -38,6 +38,16 @@
 	const closesAtValue = $derived(
 		form && 'closesAtValue' in form ? String(form.closesAtValue ?? '') : data.closesAtValue
 	);
+	const candidacyOpensAt = $derived(
+		form && 'candidacyOpensAt' in form
+			? String(form.candidacyOpensAt ?? '')
+			: data.election.candidacyOpensAt
+	);
+	const candidacyOpensAtValue = $derived(
+		form && 'candidacyOpensAtValue' in form
+			? String(form.candidacyOpensAtValue ?? '')
+			: data.candidacyOpensAtValue
+	);
 </script>
 
 <svelte:head>
@@ -99,8 +109,11 @@
 	<ScheduleFields
 		{opensAt}
 		{closesAt}
+		{candidacyOpensAt}
 		{opensAtValue}
 		{closesAtValue}
+		{candidacyOpensAtValue}
+		showCandidacy={!manualCandidacies && !data.election.hasBeenOpened}
 		note={data.election.groupUuid
 			? 'La programmation reste propre à ce scrutin : les deux autres scrutins du club ne sont pas modifiés.'
 			: ''}

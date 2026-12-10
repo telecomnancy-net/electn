@@ -5,6 +5,7 @@
 	import {
 		formatDate,
 		candidacyDisplayName,
+		candidacyIsOpen,
 		candidacyLogoUrl,
 		isCandidacyPhase,
 		myCandidacy,
@@ -43,8 +44,7 @@
 	const candidacyRestricted = $derived(data.election.candidateGroupUuids.length > 0);
 	const canVote = $derived(data.eligibility ? data.eligibility.canVote : !voteRestricted);
 	const canCandidacy = $derived(
-		isCandidacyPhase(data.election) &&
-			!data.election.manualCandidacies &&
+		candidacyIsOpen(data.election) &&
 			(data.eligibility ? data.eligibility.canCandidacy : !candidacyRestricted)
 	);
 
@@ -247,6 +247,21 @@
 						<p class="text-xs text-muted">Un seul vote par personne, définitif.</p>
 					</form>
 				{/if}
+			{:else if data.election.candidacyPhase === 'scheduled'}
+				<h2 class="mb-3 text-base font-semibold">Candidature</h2>
+				<p class="text-sm text-muted">
+					Les candidatures ouvrent le {formatDate(data.election.candidacyOpensAt)}.
+				</p>
+			{:else if data.election.manualCandidacies && !data.election.hasBeenOpened}
+				<h2 class="mb-3 text-base font-semibold">Scrutin à venir</h2>
+				<p class="text-sm text-muted">
+					Les candidats de cette élection sont désignés par l'organisateur.
+					{#if data.election.opensAt}
+						Le scrutin ouvrira le {formatDate(data.election.opensAt)}.
+					{:else}
+						Le scrutin n'est pas encore ouvert.
+					{/if}
+				</p>
 			{:else if !isCandidacyPhase(data.election)}
 				<h2 class="mb-3 text-base font-semibold">Candidature</h2>
 				<p class="text-sm text-muted">
@@ -255,11 +270,7 @@
 			{:else}
 				<h2 class="mb-3 text-base font-semibold">Candidature</h2>
 
-				{#if data.election.manualCandidacies}
-					<p class="text-sm text-muted">
-						Les candidats de cette élection sont désignés par l'organisateur.
-					</p>
-				{:else if !user}
+				{#if !user}
 					<p class="mb-4 text-sm text-muted">Connectez-vous pour candidater.</p>
 					<a
 						href={`/auth/login?returnTo=${encodeURIComponent(page.url.pathname)}`}

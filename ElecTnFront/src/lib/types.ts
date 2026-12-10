@@ -14,6 +14,8 @@ export interface Election {
 	hasBeenOpened: boolean;
 	opensAt: string;
 	closesAt: string;
+	candidacyOpensAt: string;
+	candidacyPhase: CandidacyPhase;
 	isLiveResults: boolean;
 	manualCandidacies: boolean;
 	groupUuid: string;
@@ -102,6 +104,8 @@ export interface ElectionResults {
 export type ElectionPhase = 'preparation' | 'open' | 'closed';
 
 export type ElectionRole = 'president' | 'secretary' | 'treasurer';
+
+export type CandidacyPhase = 'manual' | 'scheduled' | 'open' | 'closed';
 
 export interface ElectionGroup {
 	uuid: string;
