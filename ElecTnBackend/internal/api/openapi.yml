@@ -2432,7 +2432,7 @@ components:
         election_uuids:
           type: array
           minItems: 1
-          maxItems: 100
+          maxItems: 150
           items:
             type: string
             format: uuid
