@@ -71,6 +71,7 @@ export function normalizeElection(raw: unknown): Election {
 			hasBeenOpened,
 			manualCandidacies
 		}),
+		candidacyCount: num(data.candidacy_count),
 		isLiveResults: bool(data.is_live_results),
 		manualCandidacies,
 		groupUuid: text(data.group_uuid),

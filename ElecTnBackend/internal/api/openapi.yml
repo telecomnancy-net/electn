@@ -2037,6 +2037,10 @@ components:
           readOnly: true
           enum: [manual, scheduled, open, closed]
           description: Derived state of the candidacy period. Manual means the organiser creates the candidates.
+        candidacy_count:
+          type: integer
+          readOnly: true
+          description: Number of active candidacies for this election.
         has_been_opened:
           type: boolean
           readOnly: true

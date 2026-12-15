@@ -56,6 +56,7 @@ func electionToAPI(election *models.Election) api.Election {
 	createdAt := election.CreatedAt
 	updatedAt := election.UpdatedAt
 	candidacyPhase := api.ElectionCandidacyPhase(services.ElectionCandidacyPhase(election, time.Now()))
+	candidacyCount := election.CandidacyCount
 
 	response := api.Election{
 		Uuid:              &uuidVal,
@@ -72,6 +73,7 @@ func electionToAPI(election *models.Election) api.Election {
 		ClosesAt:          election.ClosesAt,
 		CandidacyOpensAt:  election.CandidacyOpensAt,
 		CandidacyPhase:    &candidacyPhase,
+		CandidacyCount:    &candidacyCount,
 	}
 
 	if election.GroupUUID != nil {

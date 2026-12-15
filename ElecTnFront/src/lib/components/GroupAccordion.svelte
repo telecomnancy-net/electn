@@ -118,6 +118,7 @@
 						<span class="h-1.5 w-1.5 {phaseDot(election)}" aria-hidden="true"></span>
 						<span>{roleLabel(election.role) || election.title}</span>
 						<span class="text-xs text-muted">{phaseLabel(election)}</span>
+						<span class="text-xs text-muted">({election.candidacyCount})</span>
 					</li>
 				{/each}
 			</ul>

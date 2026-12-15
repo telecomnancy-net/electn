@@ -90,6 +90,9 @@ func (s *ElectionGroupService) ListGroups() ([]*models.ElectionGroup, error) {
 		Find(&groups).Error; err != nil {
 		return nil, fmt.Errorf("failed to list election groups: %w", err)
 	}
+	if err := fillGroupCandidacyCounts(s.db, groups); err != nil {
+		return nil, err
+	}
 	return groups, nil
 }
 
@@ -104,6 +107,9 @@ func (s *ElectionGroupService) GetGroup(groupUUID uuid.UUID) (*models.ElectionGr
 			return nil, ErrElectionGroupNotFound
 		}
 		return nil, fmt.Errorf("failed to get election group: %w", err)
+	}
+	if err := fillGroupCandidacyCounts(s.db, []*models.ElectionGroup{&group}); err != nil {
+		return nil, err
 	}
 	return &group, nil
 }

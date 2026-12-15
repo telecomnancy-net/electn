@@ -16,6 +16,7 @@ export interface Election {
 	closesAt: string;
 	candidacyOpensAt: string;
 	candidacyPhase: CandidacyPhase;
+	candidacyCount: number;
 	isLiveResults: boolean;
 	manualCandidacies: boolean;
 	groupUuid: string;

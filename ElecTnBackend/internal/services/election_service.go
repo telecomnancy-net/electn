@@ -77,6 +77,9 @@ func (s *ElectionService) GetElection(electionUUID uuid.UUID) (*models.Election,
 		}
 		return nil, fmt.Errorf("failed to get election: %w", err)
 	}
+	if err := fillCandidacyCounts(s.db, []*models.Election{&election}); err != nil {
+		return nil, err
+	}
 	return &election, nil
 }
 
@@ -84,6 +87,9 @@ func (s *ElectionService) ListElections() ([]*models.Election, error) {
 	var elections []*models.Election
 	if err := s.db.Preload("Audiences").Find(&elections).Error; err != nil {
 		return nil, fmt.Errorf("failed to list elections: %w", err)
+	}
+	if err := fillCandidacyCounts(s.db, elections); err != nil {
+		return nil, err
 	}
 	return elections, nil
 }

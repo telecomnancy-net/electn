@@ -142,6 +142,10 @@ type Election struct {
 	VoteTrackings []UserVoteTracking `gorm:"foreignKey:ElectionUUID" json:"-"`
 	VoteCounts    []VoteCount        `gorm:"foreignKey:ElectionUUID" json:"-"`
 	Audiences     []ElectionAudience `gorm:"foreignKey:ElectionUUID" json:"-"`
+
+	// CandidacyCount is computed on read, never persisted: the services that
+	// return elections to the API fill it with a single grouped count query.
+	CandidacyCount int `gorm:"-" json:"-"`
 }
 
 type Candidacy struct {

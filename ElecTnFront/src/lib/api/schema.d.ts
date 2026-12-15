@@ -730,6 +730,8 @@ export interface components {
              * @enum {string}
              */
             readonly candidacy_phase?: "manual" | "scheduled" | "open" | "closed";
+            /** @description Number of active candidacies for this election. */
+            readonly candidacy_count?: number;
             /** @description True once the election has been opened at least once. After that, closing it ends the candidacy phase. */
             readonly has_been_opened?: boolean;
             is_live_results?: boolean;
