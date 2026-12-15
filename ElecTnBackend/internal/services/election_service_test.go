@@ -7,6 +7,35 @@ import (
 	"elect-tn-backend/internal/models"
 )
 
+func TestElectionMutationsExposeCandidacyCount(t *testing.T) {
+	db := newTestDB(t)
+	elections := NewElectionService(db)
+
+	owner := createUser(t, db)
+	election, err := elections.CreateElection("Scrutin", "", owner.UUID, false, false, ElectionSchedule{}, nil, nil)
+	if err != nil {
+		t.Fatalf("create election: %v", err)
+	}
+	createCandidacy(t, db, election, owner)
+
+	title := "Scrutin renommé"
+	updated, err := elections.UpdateElection(election.UUID, UpdateElectionParams{Title: &title}, owner.UUID, false)
+	if err != nil {
+		t.Fatalf("update election: %v", err)
+	}
+	if updated.CandidacyCount != 1 {
+		t.Fatalf("expected the update response to expose 1 candidacy, got %d", updated.CandidacyCount)
+	}
+
+	opened, err := elections.ToggleElectionOpen(election.UUID, true, owner.UUID, false)
+	if err != nil {
+		t.Fatalf("open election: %v", err)
+	}
+	if opened.CandidacyCount != 1 {
+		t.Fatalf("expected the open response to expose 1 candidacy, got %d", opened.CandidacyCount)
+	}
+}
+
 func TestDeleteElectionRemovesDependents(t *testing.T) {
 	db := newTestDB(t)
 	elections := NewElectionService(db)

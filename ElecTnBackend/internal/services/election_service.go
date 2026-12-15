@@ -1,8 +1,10 @@
 package services
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"elect-tn-backend/internal/models"
@@ -60,7 +62,12 @@ func (s *ElectionService) CreateElection(title, description string, createdByUUI
 			}
 		}
 
-		return tx.Preload("Audiences").Where("uuid = ?", election.UUID).First(&election).Error
+		if err := tx.Preload("Audiences").Where("uuid = ?", election.UUID).First(&election).Error; err != nil {
+			return fmt.Errorf("failed to refresh election: %w", err)
+		}
+		// Derive the count on every write path too, so the response never
+		// reports zero candidacies just because this entry point forgot it.
+		return fillCandidacyCounts(tx, []*models.Election{&election})
 	})
 	if err != nil {
 		return nil, err
@@ -214,7 +221,9 @@ func (s *ElectionService) UpdateElection(electionUUID uuid.UUID, params UpdateEl
 		if err := tx.Preload("Audiences").Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 			return fmt.Errorf("failed to refresh election: %w", err)
 		}
-		return nil
+		// The mutation response must expose the same derived count as the GET:
+		// a client caching the PUT body would otherwise see zero candidacies.
+		return fillCandidacyCounts(tx, []*models.Election{&election})
 	})
 	if err != nil {
 		return nil, err
@@ -292,7 +301,9 @@ func (s *ElectionService) ToggleElectionOpen(electionUUID uuid.UUID, isOpen bool
 		if err := tx.Preload("Audiences").Where("uuid = ?", electionUUID).First(&election).Error; err != nil {
 			return fmt.Errorf("failed to refresh election: %w", err)
 		}
-		return nil
+		// Opening the vote ends the candidacy phase but keeps the candidacies:
+		// the response must still carry their count.
+		return fillCandidacyCounts(tx, []*models.Election{&election})
 	})
 	if err != nil {
 		return nil, err
@@ -329,27 +340,45 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 	}
 
 	var rows []voteResult
+	var ballots int64
 
-	// The deleted_at filters are explicit because this is a raw query: without
-	// them a withdrawn candidacy (soft-deleted) would still receive a result
-	// line with zero votes. The LEFT JOIN keeps manually created candidates,
-	// which have no user row, and COALESCE uses their stored name instead.
-	err := s.db.Raw(`
-		SELECT
-			c.uuid AS candidacy_uuid,
-			COALESCE(u.name, c.name) AS candidate_name,
-			COALESCE(vc.vote_count, 0) AS vote_count,
-			(cl.candidacy_uuid IS NOT NULL) AS has_logo,
-			cl.updated_at AS logo_updated_at
-		FROM candidacies c
-		LEFT JOIN users u ON c.user_uuid = u.uuid AND u.deleted_at IS NULL
-		LEFT JOIN vote_counts vc ON c.uuid = vc.candidacy_uuid
-		LEFT JOIN candidacy_logos cl ON c.uuid = cl.candidacy_uuid
-		WHERE c.election_uuid = ? AND c.deleted_at IS NULL
-		ORDER BY vote_count DESC, candidate_name ASC
-	`, electionUUID).Scan(&rows).Error
+	// The candidate tally and the turnout count must come from the same
+	// snapshot: a vote committed between the two queries would otherwise be
+	// reported as a blank vote and shift every percentage. Repeatable read
+	// gives that snapshot, and the transaction is read-only so it never
+	// blocks the voters.
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		// The deleted_at filters are explicit because this is a raw query: without
+		// them a withdrawn candidacy (soft-deleted) would still receive a result
+		// line with zero votes. The LEFT JOIN keeps manually created candidates,
+		// which have no user row, and COALESCE uses their stored name instead.
+		if err := tx.Raw(`
+			SELECT
+				c.uuid AS candidacy_uuid,
+				COALESCE(u.name, c.name) AS candidate_name,
+				COALESCE(vc.vote_count, 0) AS vote_count,
+				(cl.candidacy_uuid IS NOT NULL) AS has_logo,
+				cl.updated_at AS logo_updated_at
+			FROM candidacies c
+			LEFT JOIN users u ON c.user_uuid = u.uuid AND u.deleted_at IS NULL
+			LEFT JOIN vote_counts vc ON c.uuid = vc.candidacy_uuid
+			LEFT JOIN candidacy_logos cl ON c.uuid = cl.candidacy_uuid
+			WHERE c.election_uuid = ? AND c.deleted_at IS NULL
+			ORDER BY vote_count DESC, candidate_name ASC
+		`, electionUUID).Scan(&rows).Error; err != nil {
+			return fmt.Errorf("failed to get election results: %w", err)
+		}
+
+		if err := tx.Model(&models.UserVoteTracking{}).
+			Where("election_uuid = ?", electionUUID).
+			Count(&ballots).Error; err != nil {
+			return fmt.Errorf("failed to count ballots: %w", err)
+		}
+
+		return nil
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
-		return nil, fmt.Errorf("failed to get election results: %w", err)
+		return nil, err
 	}
 
 	totalVotes := 0
@@ -360,13 +389,11 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 	// Every ballot has exactly one tracking row, so the turnout minus the
 	// candidate votes gives the blank votes. Nothing blank-specific is stored:
 	// the database cannot tell which voter, if any, voted blank.
-	var ballots int64
-	if err := s.db.Model(&models.UserVoteTracking{}).
-		Where("election_uuid = ?", electionUUID).Count(&ballots).Error; err != nil {
-		return nil, fmt.Errorf("failed to count ballots: %w", err)
-	}
 	blankVotes := int(ballots) - totalVotes
 	if blankVotes < 0 {
+		// vote_counts and the trackings disagree. Keep the results usable, but
+		// leave a trace instead of hiding the anomaly behind a silent clamp.
+		log.Printf("election %s: %d candidate votes for %d ballots, clamping blank votes to 0", electionUUID, totalVotes, ballots)
 		blankVotes = 0
 	}
 	// Blank votes are real ballots: they count in the turnout and therefore in
