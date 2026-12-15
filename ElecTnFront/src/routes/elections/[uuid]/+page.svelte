@@ -168,7 +168,7 @@
 		{/if}
 	</section>
 
-	<aside>
+	<aside id="candidater" class="scroll-mt-20">
 		<div class="card p-5">
 			{#if data.election.isOpen}
 				<h2 class="mb-3 text-base font-semibold">Vote</h2>

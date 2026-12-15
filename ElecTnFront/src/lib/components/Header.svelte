@@ -17,19 +17,18 @@
 	}
 
 	const links = $derived([
-		{ href: '/', label: 'Accueil' },
 		{ href: '/elections', label: 'Élections' },
 		...(user ? [{ href: '/vote', label: 'Voter' }] : [])
 	]);
 
 	function isActive(href: string): boolean {
-		return href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
+		return page.url.pathname.startsWith(href);
 	}
 </script>
 
 <header class="sticky top-0 z-40 border-b border-line bg-surface">
 	<div class="mx-auto flex w-full max-w-5xl items-center gap-4 px-4">
-		<a href="/" class="flex items-center gap-2.5 py-3 text-sm font-bold tracking-tight">
+		<a href="/elections" class="flex items-center gap-2.5 py-3 text-sm font-bold tracking-tight">
 			<img src="/logo.png" alt="" class="h-8 w-8 object-contain" />
 			<span class="hidden sm:inline">ElectTN</span>
 		</a>

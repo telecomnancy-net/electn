@@ -2,12 +2,17 @@
 	import Alert from '$lib/components/Alert.svelte';
 	import ElectionCard from '$lib/components/ElectionCard.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
-	import GroupCard from '$lib/components/GroupCard.svelte';
-	import { groupIsOpen, isCandidacyPhase, standaloneElections } from '$lib/domain';
+	import GroupAccordion from '$lib/components/GroupAccordion.svelte';
+	import {
+		groupIsOpen,
+		isCandidacyPhase,
+		isUpcomingElection,
+		standaloneElections
+	} from '$lib/domain';
 
 	let { data } = $props();
 
-	let filter = $state<'all' | 'open' | 'preparation' | 'closed'>('all');
+	let filter = $state<'all' | 'open' | 'preparation' | 'upcoming' | 'closed'>('all');
 	let query = $state('');
 
 	const groups = $derived(data.groups);
@@ -23,7 +28,13 @@
 			const isClosed = !isOpen && group.elections.every((election) => election.hasBeenOpened);
 			const matchesFilter =
 				filter === 'all' ||
-				(filter === 'open' ? isOpen : filter === 'closed' ? isClosed : !isOpen && !isClosed);
+				(filter === 'open'
+					? isOpen
+					: filter === 'closed'
+						? isClosed
+						: filter === 'upcoming'
+							? group.elections.some(isUpcomingElection)
+							: !isOpen && !isClosed);
 			return (
 				matchesFilter && matchesQuery(group.title, group.description, query.trim().toLowerCase())
 			);
@@ -38,7 +49,9 @@
 					? election.isOpen
 					: filter === 'closed'
 						? !election.isOpen && election.hasBeenOpened
-						: isCandidacyPhase(election));
+						: filter === 'upcoming'
+							? isUpcomingElection(election)
+							: isCandidacyPhase(election));
 			return (
 				matchesFilter &&
 				matchesQuery(election.title, election.description, query.trim().toLowerCase())
@@ -52,12 +65,14 @@
 		{ value: 'all', label: 'Toutes' },
 		{ value: 'open', label: 'Ouvertes' },
 		{ value: 'preparation', label: 'Candidatures' },
+		{ value: 'upcoming', label: 'À venir' },
 		{ value: 'closed', label: 'Clôturées' }
 	] as const;
 </script>
 
 <svelte:head>
 	<title>Élections — ElectTN</title>
+	<meta name="description" content="Élections et scrutins en ligne." />
 </svelte:head>
 
 <header
@@ -76,7 +91,7 @@
 	</div>
 	<div class="flex flex-col gap-2 sm:flex-row">
 		<input type="search" bind:value={query} placeholder="Rechercher" class="field sm:w-56" />
-		<div class="flex border border-line">
+		<div class="flex flex-wrap border border-line">
 			{#each filters as item (item.value)}
 				<button
 					type="button"
@@ -101,9 +116,9 @@
 		{#if filteredGroups.length > 0}
 			<section>
 				<h2 class="mb-4 text-lg font-semibold">Clubs</h2>
-				<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				<div class="flex flex-col gap-3">
 					{#each filteredGroups as group (group.uuid)}
-						<GroupCard {group} />
+						<GroupAccordion {group} />
 					{/each}
 				</div>
 			</section>

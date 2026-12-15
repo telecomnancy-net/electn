@@ -1,6 +1,6 @@
-import { loadElectionOverview } from '$lib/server/elections';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async (event) => {
-	return loadElectionOverview(event);
+export const load: PageServerLoad = () => {
+	throw redirect(307, '/elections');
 };
