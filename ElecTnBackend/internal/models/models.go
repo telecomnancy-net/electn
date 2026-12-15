@@ -180,7 +180,6 @@ type UserVoteTracking struct {
 	UUID         uuid.UUID      `gorm:"type:uuid;primaryKey" json:"uuid"`
 	ElectionUUID uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_election_user" json:"election_uuid"`
 	UserUUID     uuid.UUID      `gorm:"type:uuid;not null;uniqueIndex:idx_election_user" json:"user_uuid"`
-	IsBlank      bool           `gorm:"default:false" json:"is_blank"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"`
@@ -201,19 +200,6 @@ type VoteCount struct {
 	// Relations
 	Election  Election  `gorm:"foreignKey:ElectionUUID" json:"-"`
 	Candidacy Candidacy `gorm:"foreignKey:CandidacyUUID" json:"-"`
-}
-
-// BlankVoteCount stores the number of blank votes for an election. Keeping it
-// in its own row rather than as an elections column means concurrent blank
-// votes only contend on this row and never upgrade the election lock.
-type BlankVoteCount struct {
-	ElectionUUID uuid.UUID `gorm:"type:uuid;primaryKey" json:"election_uuid"`
-	VoteCount    int       `gorm:"default:0" json:"vote_count"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-
-	// Relations
-	Election Election `gorm:"foreignKey:ElectionUUID" json:"-"`
 }
 
 // Email campaign states. A campaign is queued when the admin submits it,
@@ -417,10 +403,6 @@ func (UserVoteTracking) TableName() string {
 
 func (VoteCount) TableName() string {
 	return "vote_counts"
-}
-
-func (BlankVoteCount) TableName() string {
-	return "blank_vote_counts"
 }
 
 func (EmailCampaign) TableName() string {

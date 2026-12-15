@@ -767,9 +767,6 @@ paths:
                   hasVoted:
                     type: boolean
                     description: Whether the user has voted for this election
-                  is_blank:
-                    type: boolean
-                    description: Whether the recorded vote is a blank vote
         "401":
           description: Not authenticated
           content:
@@ -2117,8 +2114,6 @@ components:
           items:
             $ref: "#/components/schemas/Candidacy"
         has_voted:
-          type: boolean
-        voted_blank:
           type: boolean
 
     ElectionGroup:

@@ -86,7 +86,7 @@ func TestBallotIncludesOpenClubElectionsWithCandidatesAndVoteStatus(t *testing.T
 	}
 
 	presidentBallot := group.Elections[0]
-	if !presidentBallot.HasVoted || presidentBallot.VotedBlank {
+	if !presidentBallot.HasVoted {
 		t.Fatalf("expected a candidate vote on the presidency, got %+v", presidentBallot)
 	}
 	if len(presidentBallot.Candidacies) != 2 {
@@ -101,8 +101,8 @@ func TestBallotIncludesOpenClubElectionsWithCandidatesAndVoteStatus(t *testing.T
 	}
 
 	secretaryBallot := group.Elections[1]
-	if !secretaryBallot.HasVoted || !secretaryBallot.VotedBlank {
-		t.Fatalf("expected a blank vote on the secretary election, got %+v", secretaryBallot)
+	if !secretaryBallot.HasVoted {
+		t.Fatalf("expected the secretary election to be marked as voted, got %+v", secretaryBallot)
 	}
 	if len(secretaryBallot.Candidacies) != 0 {
 		t.Fatalf("expected no candidate on the secretary election, got %d", len(secretaryBallot.Candidacies))

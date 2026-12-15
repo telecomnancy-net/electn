@@ -270,12 +270,10 @@ func ballotToAPI(ballot *services.Ballot) api.Ballot {
 
 			election := electionToAPI(item.Election)
 			hasVoted := item.HasVoted
-			votedBlank := item.VotedBlank
 			elections[j] = api.BallotElection{
 				Election:    &election,
 				Candidacies: &candidacies,
 				HasVoted:    &hasVoted,
-				VotedBlank:  &votedBlank,
 			}
 		}
 

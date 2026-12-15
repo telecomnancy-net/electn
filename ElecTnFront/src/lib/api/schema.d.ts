@@ -767,7 +767,6 @@ export interface components {
             election?: components["schemas"]["Election"];
             candidacies?: components["schemas"]["Candidacy"][];
             has_voted?: boolean;
-            voted_blank?: boolean;
         };
         ElectionGroup: {
             /** Format: uuid */
@@ -1927,8 +1926,6 @@ export interface operations {
                     "application/json": {
                         /** @description Whether the user has voted for this election */
                         hasVoted?: boolean;
-                        /** @description Whether the recorded vote is a blank vote */
-                        is_blank?: boolean;
                     };
                 };
             };

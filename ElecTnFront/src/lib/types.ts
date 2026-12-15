@@ -121,7 +121,6 @@ export interface BallotElection {
 	election: Election;
 	candidacies: Candidacy[];
 	hasVoted: boolean;
-	votedBlank: boolean;
 }
 
 export interface BallotGroup {

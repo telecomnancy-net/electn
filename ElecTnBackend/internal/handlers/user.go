@@ -137,19 +137,16 @@ func (s *ServerHandler) GetElectionVote(c echo.Context, electionUuid types.UUID)
 	}
 
 	hasVoted := false
-	isBlank := false
 	tracking, err := s.voteService.GetVoteStatus(uuid.UUID(electionUuid), currentUserUUID)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, apiError("internal_error", "Failed to check if user has voted"))
 	}
 	if tracking != nil {
 		hasVoted = true
-		isBlank = tracking.IsBlank
 	}
 
 	return api.GetElectionVote200JSONResponse{
 		HasVoted: &hasVoted,
-		IsBlank:  &isBlank,
 	}.VisitGetElectionVoteResponse(c.Response())
 }
 

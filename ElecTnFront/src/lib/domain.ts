@@ -263,8 +263,7 @@ export function normalizeBallotElection(raw: unknown): BallotElection {
 	return {
 		election: normalizeElection(data.election),
 		candidacies,
-		hasVoted: bool(data.has_voted),
-		votedBlank: bool(data.voted_blank)
+		hasVoted: bool(data.has_voted)
 	};
 }
 

@@ -31,7 +31,6 @@ export const load: PageServerLoad = async (event) => {
 
 	const { user } = await parent();
 	let hasVoted = false;
-	let votedBlank = false;
 	let eligibility = null;
 	if (user) {
 		const [votedResponse, eligibilityResponse] = await Promise.all([
@@ -42,10 +41,8 @@ export const load: PageServerLoad = async (event) => {
 		if (votedResponse.ok) {
 			const payload = (await votedResponse.json().catch(() => null)) as {
 				hasVoted?: boolean;
-				is_blank?: boolean;
 			} | null;
 			hasVoted = payload?.hasVoted === true;
-			votedBlank = hasVoted && payload?.is_blank === true;
 		}
 
 		if (eligibilityResponse.ok) {
@@ -61,7 +58,7 @@ export const load: PageServerLoad = async (event) => {
 		}
 	}
 
-	return { election, candidacies, hasVoted, votedBlank, eligibility, group };
+	return { election, candidacies, hasVoted, eligibility, group };
 };
 
 export const actions: Actions = {

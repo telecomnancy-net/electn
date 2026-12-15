@@ -186,9 +186,7 @@
 						Le vote est réservé aux membres du corps électoral de cette élection.
 					</p>
 				{:else if data.hasVoted}
-					<p class="text-sm text-emerald-700 dark:text-emerald-300">
-						{data.votedBlank ? 'Vous avez voté blanc.' : 'Vous avez déjà voté.'}
-					</p>
+					<p class="text-sm text-emerald-700 dark:text-emerald-300">Vous avez déjà voté.</p>
 				{:else}
 					<form method="POST" action="?/vote" class="space-y-3" onsubmit={confirmVote}>
 						{#if data.candidacies.length > 0}

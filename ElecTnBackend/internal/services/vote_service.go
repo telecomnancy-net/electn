@@ -3,7 +3,6 @@ package services
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"elect-tn-backend/internal/models"
 
@@ -88,10 +87,11 @@ func (s *VoteService) castVote(electionUUID, userUUID uuid.UUID, candidacyUUID *
 
 		// The unique index idx_election_user guarantees one vote per user; a
 		// concurrent duplicate fails here instead of being silently accepted.
+		// The tracking row only proves that the user voted: it stores neither
+		// the chosen candidate nor a blank marker, so the ballot stays secret.
 		tracking := &models.UserVoteTracking{
 			ElectionUUID: electionUUID,
 			UserUUID:     userUUID,
-			IsBlank:      candidacyUUID == nil,
 		}
 		if err := tx.Create(tracking).Error; err != nil {
 			if errors.Is(err, gorm.ErrDuplicatedKey) {
@@ -101,7 +101,9 @@ func (s *VoteService) castVote(electionUUID, userUUID uuid.UUID, candidacyUUID *
 		}
 
 		if candidacyUUID == nil {
-			return incrementBlankVoteCount(tx, electionUUID)
+			// A blank vote is a full ballot, but nothing is recorded beyond the
+			// tracking row: the blank count is derived from the turnout.
+			return nil
 		}
 
 		// Atomic increment: the database computes vote_count + 1, so concurrent
@@ -133,41 +135,8 @@ func (s *VoteService) castVote(electionUUID, userUUID uuid.UUID, candidacyUUID *
 	})
 }
 
-// incrementBlankVoteCount creates or increments the per-election blank counter
-// in a single upsert. A create-then-retry would abort the transaction on the
-// duplicate-key error, which is fatal for concurrent first votes.
-func incrementBlankVoteCount(tx *gorm.DB, electionUUID uuid.UUID) error {
-	err := tx.Clauses(clause.OnConflict{
-		Columns: []clause.Column{{Name: "election_uuid"}},
-		DoUpdates: clause.Assignments(map[string]interface{}{
-			"vote_count": gorm.Expr("blank_vote_counts.vote_count + 1"),
-			"updated_at": time.Now(),
-		}),
-	}).Create(&models.BlankVoteCount{
-		ElectionUUID: electionUUID,
-		VoteCount:    1,
-	}).Error
-	if err != nil {
-		return fmt.Errorf("failed to increment blank vote count: %w", err)
-	}
-	return nil
-}
-
-// GetBlankVoteCount returns the number of blank votes, or zero when nobody has
-// voted blank yet.
-func (s *VoteService) GetBlankVoteCount(electionUUID uuid.UUID) (int, error) {
-	var blank models.BlankVoteCount
-	if err := s.db.Where("election_uuid = ?", electionUUID).First(&blank).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return 0, nil
-		}
-		return 0, fmt.Errorf("failed to get blank vote count: %w", err)
-	}
-	return blank.VoteCount, nil
-}
-
 // GetVoteStatus returns the voter's tracking row, or nil when they have not
-// voted yet.
+// voted yet. The row deliberately carries no information about the ballot.
 func (s *VoteService) GetVoteStatus(electionUUID, userUUID uuid.UUID) (*models.UserVoteTracking, error) {
 	var tracking models.UserVoteTracking
 	err := s.db.Where("election_uuid = ? AND user_uuid = ?", electionUUID, userUUID).

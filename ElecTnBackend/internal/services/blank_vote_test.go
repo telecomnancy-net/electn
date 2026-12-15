@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestVoteBlankRecordsBlankVote(t *testing.T) {
+func TestVoteBlankLeavesNoBlankTrace(t *testing.T) {
 	db := newTestDB(t)
 	votes := NewVoteService(db)
 
@@ -22,20 +22,39 @@ func TestVoteBlankRecordsBlankVote(t *testing.T) {
 		t.Fatalf("blank vote: %v", err)
 	}
 
-	count, err := votes.GetBlankVoteCount(election.UUID)
-	if err != nil {
-		t.Fatalf("get blank vote count: %v", err)
-	}
-	if count != 1 {
-		t.Fatalf("expected 1 blank vote, got %d", count)
-	}
-
 	tracking, err := votes.GetVoteStatus(election.UUID, voter.UUID)
 	if err != nil {
 		t.Fatalf("get vote status: %v", err)
 	}
-	if tracking == nil || !tracking.IsBlank {
-		t.Fatalf("expected a blank vote tracking, got %+v", tracking)
+	if tracking == nil {
+		t.Fatal("expected a vote tracking row")
+	}
+	if count := countVoteTrackings(t, db, election.UUID); count != 1 {
+		t.Fatalf("expected 1 tracking row, got %d", count)
+	}
+
+	// The tracking row must not carry a blank marker: the database only knows
+	// that the voter took part, never how they voted.
+	var hasBlankColumn bool
+	if err := db.Raw(`SELECT EXISTS (
+		SELECT 1 FROM information_schema.columns
+		WHERE table_name = 'user_vote_trackings' AND column_name = 'is_blank'
+	)`).Scan(&hasBlankColumn).Error; err != nil {
+		t.Fatalf("check tracking columns: %v", err)
+	}
+	if hasBlankColumn {
+		t.Fatal("user_vote_trackings must not store a blank marker")
+	}
+
+	// Blank votes must not have a dedicated table either: they are derived.
+	var hasBlankTable bool
+	if err := db.Raw(`SELECT EXISTS (
+		SELECT 1 FROM information_schema.tables WHERE table_name = 'blank_vote_counts'
+	)`).Scan(&hasBlankTable).Error; err != nil {
+		t.Fatalf("check blank vote table: %v", err)
+	}
+	if hasBlankTable {
+		t.Fatal("blank votes must not be stored in a dedicated table")
 	}
 
 	closeElection(t, db, election)
@@ -66,9 +85,6 @@ func TestVoteBlankRejectsClosedElection(t *testing.T) {
 	if count := countVoteTrackings(t, db, election.UUID); count != 0 {
 		t.Fatalf("expected no vote tracking, got %d", count)
 	}
-	if count, err := votes.GetBlankVoteCount(election.UUID); err != nil || count != 0 {
-		t.Fatalf("expected no blank vote, got %d (%v)", count, err)
-	}
 }
 
 func TestVoteBlankRejectsDoubleVote(t *testing.T) {
@@ -85,8 +101,8 @@ func TestVoteBlankRejectsDoubleVote(t *testing.T) {
 	if err := votes.VoteBlank(election.UUID, voter.UUID); !errors.Is(err, ErrAlreadyVoted) {
 		t.Fatalf("expected ErrAlreadyVoted, got %v", err)
 	}
-	if count, err := votes.GetBlankVoteCount(election.UUID); err != nil || count != 1 {
-		t.Fatalf("expected 1 blank vote after duplicate, got %d (%v)", count, err)
+	if count := countVoteTrackings(t, db, election.UUID); count != 1 {
+		t.Fatalf("expected 1 tracking row after duplicate, got %d", count)
 	}
 }
 
@@ -190,14 +206,17 @@ func TestVoteBlankConcurrentVotesAreCounted(t *testing.T) {
 		}
 	}
 
-	count, err := votes.GetBlankVoteCount(election.UUID)
-	if err != nil {
-		t.Fatalf("get blank vote count: %v", err)
-	}
-	if count != voters {
-		t.Fatalf("expected %d blank votes, got %d (lost update)", voters, count)
-	}
 	if recorded := countVoteTrackings(t, db, election.UUID); recorded != voters {
 		t.Fatalf("expected %d vote trackings, got %d", voters, recorded)
+	}
+
+	closeElection(t, db, election)
+
+	results, err := NewElectionService(db).GetElectionResults(election.UUID)
+	if err != nil {
+		t.Fatalf("get results: %v", err)
+	}
+	if results.BlankVotes != voters || results.TotalVotes != voters {
+		t.Fatalf("expected %d blank votes out of %d, got %+v", voters, voters, results)
 	}
 }

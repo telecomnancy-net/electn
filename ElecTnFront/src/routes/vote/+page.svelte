@@ -196,7 +196,7 @@
 
 								{#if item.hasVoted}
 									<p class="mb-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-										{item.votedBlank ? 'Vote blanc enregistré.' : 'Vous avez déjà voté.'}
+										Vous avez déjà voté.
 									</p>
 									<ul class="space-y-2">
 										{#each item.candidacies as candidacy (candidacy.uuid)}

@@ -351,13 +351,18 @@ func (s *ElectionService) GetElectionResults(electionUUID uuid.UUID) (*models.El
 		totalVotes += row.VoteCount
 	}
 
-	var blankRow models.BlankVoteCount
-	if err := s.db.Where("election_uuid = ?", electionUUID).First(&blankRow).Error; err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fmt.Errorf("failed to get blank vote count: %w", err)
-		}
+	// Every ballot has exactly one tracking row, so the turnout minus the
+	// candidate votes gives the blank votes. Nothing blank-specific is stored:
+	// the database cannot tell which voter, if any, voted blank.
+	var ballots int64
+	if err := s.db.Model(&models.UserVoteTracking{}).
+		Where("election_uuid = ?", electionUUID).Count(&ballots).Error; err != nil {
+		return nil, fmt.Errorf("failed to count ballots: %w", err)
 	}
-	blankVotes := blankRow.VoteCount
+	blankVotes := int(ballots) - totalVotes
+	if blankVotes < 0 {
+		blankVotes = 0
+	}
 	// Blank votes are real ballots: they count in the turnout and therefore in
 	// the percentage denominator.
 	allVotes := totalVotes + blankVotes

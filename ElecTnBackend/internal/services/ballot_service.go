@@ -27,7 +27,6 @@ type BallotElection struct {
 	Election    *models.Election
 	Candidacies []*CandidacyWithUser
 	HasVoted    bool
-	VotedBlank  bool
 }
 
 // ballotRoleOrder keeps the three club roles in their canonical order instead
@@ -113,9 +112,8 @@ func (s *ElectionService) GetBallot(userUUID uuid.UUID) (*Ballot, error) {
 		if item.Candidacies == nil {
 			item.Candidacies = []*CandidacyWithUser{}
 		}
-		if tracking, voted := trackings[election.UUID]; voted {
+		if _, voted := trackings[election.UUID]; voted {
 			item.HasVoted = true
-			item.VotedBlank = tracking.IsBlank
 		}
 		group.Elections = append(group.Elections, item)
 	}
