@@ -7,10 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      openapi-fetch:
-        specifier: ^0.17.0
-        version: 0.17.0
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1
@@ -42,6 +38,9 @@ importers:
       globals:
         specifier: ^17.4.0
         version: 17.14.0
+      openapi-fetch:
+        specifier: ^0.17.0
+        version: 0.17.0
       openapi-typescript:
         specifier: ^7.13.0
         version: 7.13.0(typescript@6.0.3)
